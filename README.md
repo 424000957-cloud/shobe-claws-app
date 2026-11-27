@@ -1,17 +1,18 @@
-# flutter_application_1
+# Shobe.claws — Nail Salon Booking & Studio Management App
 
-A new Flutter project.
+A multi-role Flutter mobile application built for **PC16 – Mobile Development (Week 18 Terminal Assessment)** that streamlines appointment scheduling, client aftercare education, and studio financial tracking.
 
-## Getting Started
+## Group Members & Contributions
+- **Atibagos, Angela (Group Leader):** Centralized state management (`StudioDataStore`), booking workflow, downpayment/cancellation rules, and notifications.
+- **Ardales, Ma. Jaslene:** Boutique UI/UX theming, Client Home, Services catalog, customization options, and nail aftercare guides.
+- **Gabriel, Sam Jared:** Dual-role Sign In / Sign Up authentication, Nail Tech booking approval queue, and interactive Calendar slot manager.
+- **Nabayat, Charisse:** Monthly Profit & free-text Expense tracker, Client Profile & Claw Rewards loyalty card, and QA testing.
 
-This project is a starting point for a Flutter application.
+## Demo Login Credentials
+- **Client Account:** `angela@shobeclaws.ph` | Password: `password123` *(or create a new account via Sign Up)*
+- **Nail Tech Account:** `tech@shobeclaws.ph` | Password: `admin123` *(New Nail Tech Sign Up Invite Code: `SHOBE2026`)*
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## How to Run
+1. Clone the repository: `git clone <your-repo-url>`
+2. Run `flutter pub get`
+3. Run `flutter run`
