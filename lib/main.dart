@@ -1,155 +1,283 @@
 import 'package:flutter/material.dart';
 
-// Entry point of the Shobe.claws Nail Salon Booking & Studio Management System
 void main() {
   runApp(const ShobeClawsApp());
 }
 
-// ============================================================================
-// DATA MODELS (Accounts, Services, Appointments, Custom Months & Expenses)
-// ============================================================================
+const Color kSageOlive = Color(0xFF7B876D);
+const Color kCreamBg = Color(0xFFFDFBF7);
+const Color kSoftYellow = Color(0xFFF5ECCD);
+const Color kDustyPink = Color(0xFFD8A7A7);
+const Color kCharcoal = Color(0xFF2D2A26);
 
-/// Represents a registered Client account.
-class ClientAccount {
-  String name;
-  String email;
-  String password;
-  String phone;
-  String preferredShape;
-  String allergies;
-  int loyaltyStamps;
+const String kHeroAsset = 'assets/images/splash_nails.jpg';
+const String kServiceBiabAsset = 'assets/images/biab.jpg';
+const String kServiceGelAsset = 'assets/images/gel_manicure.jpg';
+const String kServiceExtensionsAsset = 'assets/images/gel_extension.jpg';
+const String kServiceNailArtAsset = 'assets/images/nail_art.jpg';
+const String kServiceRemovalAsset = 'assets/images/biab.jpg';
 
-  ClientAccount({
+TextStyle kDisplaySerif({
+  double size = 24,
+  FontWeight weight = FontWeight.w700,
+  Color color = kCharcoal,
+  double height = 1.2,
+}) {
+  return TextStyle(
+    fontFamily: 'Georgia',
+    fontFamilyFallback: const ['Times New Roman', 'serif'],
+    fontSize: size,
+    fontWeight: weight,
+    color: color,
+    height: height,
+  );
+}
+
+class SalonImage extends StatelessWidget {
+  final String assetPath;
+  final BoxFit fit;
+  final double? width;
+  final double? height;
+  final BorderRadius? borderRadius;
+  final Widget? overlay;
+
+  const SalonImage({
+    super.key,
+    required this.assetPath,
+    this.fit = BoxFit.cover,
+    this.width,
+    this.height,
+    this.borderRadius,
+    this.overlay,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    Widget img = Image.asset(
+      assetPath,
+      width: width,
+      height: height,
+      fit: fit,
+      errorBuilder: (context, error, stackTrace) {
+        return Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                kDustyPink.withValues(alpha: 0.45),
+                kSoftYellow,
+                kSageOlive.withValues(alpha: 0.35),
+              ],
+            ),
+          ),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.spa_outlined,
+                  color: kSageOlive.withValues(alpha: 0.85),
+                  size: 30,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Shobe.claws',
+                  style: kDisplaySerif(size: 13, color: kSageOlive),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (overlay != null) {
+      img = Stack(
+        fit: StackFit.passthrough,
+        children: [
+          img,
+          Positioned.fill(child: overlay!),
+        ],
+      );
+    }
+
+    if (borderRadius != null) {
+      return ClipRRect(borderRadius: borderRadius!, child: img);
+    }
+    return img;
+  }
+}
+
+enum UserRole { client, nailTech }
+
+enum AppointmentStatus { pendingApproval, confirmed, completed, cancelled }
+
+class UserAccount {
+  final String id;
+  final String name;
+  final String email;
+  final String phone;
+  final String password;
+  final UserRole role;
+
+  const UserAccount({
+    required this.id,
     required this.name,
     required this.email,
-    required this.password,
     required this.phone,
-    this.preferredShape = 'Almond',
-    this.allergies = 'None',
-    this.loyaltyStamps = 0,
-  });
-}
-
-/// Represents a registered Nail Tech account.
-class NailTechAccount {
-  String name;
-  String email;
-  String password;
-  String specialty;
-
-  NailTechAccount({
-    required this.name,
-    required this.email,
     required this.password,
-    this.specialty = 'BIAB & Soft Gel Specialist',
+    required this.role,
   });
 }
 
-/// Represents a nail service with longevity info and aftercare tips.
 class NailService {
   final String id;
   final String name;
   final String category;
-  final String longevityBadge;
-  final double basePrice;
+  final int basePrice;
   final String duration;
-  final String inclusion;
+  final String longevity;
   final String description;
-  final List<String> aftercareTips;
-  final String imagePath;
+  final String aftercareTip;
+  final String imageAsset;
+  final List<String> includedSteps;
 
   const NailService({
     required this.id,
     required this.name,
     required this.category,
-    required this.longevityBadge,
     required this.basePrice,
     required this.duration,
-    required this.inclusion,
+    required this.longevity,
     required this.description,
-    required this.aftercareTips,
-    required this.imagePath,
+    required this.aftercareTip,
+    required this.imageAsset,
+    required this.includedSteps,
   });
 }
 
-/// Represents a booked nail appointment tagged with a month key for reporting.
+class AddOnOption {
+  final String id;
+  final String name;
+  final int price;
+
+  const AddOnOption({
+    required this.id,
+    required this.name,
+    required this.price,
+  });
+}
+
+class LengthTier {
+  final String label;
+  final int extra;
+
+  const LengthTier({required this.label, required this.extra});
+}
+
 class Appointment {
   final String id;
-  final String clientEmail;
   final String clientName;
-  final String serviceName;
+  final String clientPhone;
+  final String clientEmail;
+  final NailService service;
   final String nailShape;
   final String nailLength;
-  final String date; // YYYY-MM-DD
-  final String monthKey; // e.g., 'Nov 2026', 'Dec 2026'
-  final String time;
-  final List<String> addOns;
-  final double totalPrice;
-  final double downpaymentPaid;
+  final List<AddOnOption> addOns;
+  final int totalPrice;
+  final int downpaymentAmount;
+  final DateTime date;
+  final String timeSlot;
   final String notes;
-  String status; // 'Pending Tech Approval', 'Confirmed', 'Declined', 'Canceled'
+  final AppointmentStatus status;
+  final bool downpaymentAcknowledged;
+  final String? techResponseNote;
 
-  Appointment({
+  const Appointment({
     required this.id,
-    required this.clientEmail,
     required this.clientName,
-    required this.serviceName,
+    required this.clientPhone,
+    required this.clientEmail,
+    required this.service,
     required this.nailShape,
     required this.nailLength,
-    required this.date,
-    required this.monthKey,
-    required this.time,
     required this.addOns,
     required this.totalPrice,
-    this.downpaymentPaid = 200,
+    this.downpaymentAmount = 200,
+    required this.date,
+    required this.timeSlot,
     required this.notes,
-    this.status = 'Pending Tech Approval',
+    required this.status,
+    this.downpaymentAcknowledged = true,
+    this.techResponseNote,
   });
+
+  Appointment copyWith({
+    AppointmentStatus? status,
+    String? techResponseNote,
+  }) {
+    return Appointment(
+      id: id,
+      clientName: clientName,
+      clientPhone: clientPhone,
+      clientEmail: clientEmail,
+      service: service,
+      nailShape: nailShape,
+      nailLength: nailLength,
+      addOns: addOns,
+      totalPrice: totalPrice,
+      downpaymentAmount: downpaymentAmount,
+      date: date,
+      timeSlot: timeSlot,
+      notes: notes,
+      status: status ?? this.status,
+      downpaymentAcknowledged: downpaymentAcknowledged,
+      techResponseNote: techResponseNote ?? this.techResponseNote,
+    );
+  }
 }
 
-/// Represents ANY studio expense (supplies, soap, electricity, rent, etc.).
 class StudioExpense {
   final String id;
-  final String itemDescription;
-  final double amount;
+  final String title;
+  final int amount;
   final String monthKey;
-  final String dateLogged;
+  final DateTime date;
 
-  StudioExpense({
+  const StudioExpense({
     required this.id,
-    required this.itemDescription,
+    required this.title,
     required this.amount,
     required this.monthKey,
-    required this.dateLogged,
+    required this.date,
   });
 }
 
-/// Represents a user-created Month Record with editable Weekly Profit & Client count.
-class MonthlyFinanceRecord {
-  final String monthName; // e.g. 'Nov 2026', 'Feb 2027'
-  double weeklyProfit; // Editable weekly profit target/actual
-  int manualClientAdjustment; // Extra walk-in clients outside app bookings
+class MonthlySummaryRecord {
+  final String monthKey;
+  final int extraClients;
+  final int weeklyProfit;
 
-  MonthlyFinanceRecord({
-    required this.monthName,
+  const MonthlySummaryRecord({
+    required this.monthKey,
+    this.extraClients = 0,
     this.weeklyProfit = 0,
-    this.manualClientAdjustment = 0,
   });
 }
 
-/// Represents an in-app notification for confirmations and appointment-day alerts.
 class AppNotification {
   final String id;
-  final String recipientEmail;
   final String title;
   final String body;
-  final String timestamp;
+  final DateTime timestamp;
   final bool isReminder;
   bool isRead;
 
   AppNotification({
     required this.id,
-    required this.recipientEmail,
     required this.title,
     required this.body,
     required this.timestamp,
@@ -158,606 +286,751 @@ class AppNotification {
   });
 }
 
-// ============================================================================
-// CENTRALIZED STUDIO DATA STORE
-// ============================================================================
-
 class StudioDataStore extends ChangeNotifier {
-  // Registered Client Accounts
-  final List<ClientAccount> registeredClients = [
-    ClientAccount(
-      name: 'Angela Reyes',
+  static const int requiredDownpayment = 200;
+  static const String studioInviteCode = 'SHOBE2026';
+
+  UserAccount? _currentUser;
+  String _clientName = 'Angela Atibagos';
+  String _clientPhone = '0917 842 3910';
+  String _clientEmail = 'angela@shobeclaws.ph';
+  String _preferredShape = 'Almond';
+  String _allergyNotes = 'None / Sensitive cuticles';
+  int _loyaltyStamps = 5;
+
+  final List<UserAccount> _registeredAccounts = [
+    const UserAccount(
+      id: 'acc_client_1',
+      name: 'Angela Atibagos',
       email: 'angela@shobeclaws.ph',
+      phone: '0917 842 3910',
       password: 'password123',
-      phone: '0917-555-0192',
-      preferredShape: 'Almond',
-      allergies: 'None',
-      loyaltyStamps: 3,
+      role: UserRole.client,
     ),
-    ClientAccount(
-      name: 'Bianca Cruz',
-      email: 'bianca@gmail.com',
-      password: 'password123',
-      phone: '0918-444-1122',
-      preferredShape: 'Coffin',
-      allergies: 'Sensitive cuticles',
-      loyaltyStamps: 1,
-    ),
-  ];
-
-  // Registered Nail Tech Accounts
-  final List<NailTechAccount> registeredTechs = [
-    NailTechAccount(
-      name: 'Nail Tech Shobe',
+    const UserAccount(
+      id: 'acc_tech_1',
+      name: 'Shobe Studio Admin',
       email: 'tech@shobeclaws.ph',
+      phone: '0917 555 0199',
       password: 'admin123',
-      specialty: 'Founder • BIAB & Soft Gel Specialist',
+      role: UserRole.nailTech,
     ),
   ];
 
-  final String studioTechInviteCode = 'SHOBE2026';
-
-  // Custom Month Records (Nail Tech can manually add more months & edit weekly profit!)
-  final List<MonthlyFinanceRecord> customMonths = [
-    MonthlyFinanceRecord(
-      monthName: 'Nov 2026',
-      weeklyProfit: 1850,
-      manualClientAdjustment: 5, // e.g., 5 walk-in + 3 app = 8 clients
-    ),
-    MonthlyFinanceRecord(
-      monthName: 'Dec 2026',
-      weeklyProfit: 2400,
-      manualClientAdjustment: 2,
-    ),
-  ];
-
-  // Nail Tech Calendar Availability ('YYYY-MM-DD' -> Open Time Slots)
-  final Map<String, List<String>> techCalendarSlots = {
-    '2026-11-28': ['10:00 AM', '1:00 PM', '4:00 PM'],
-    '2026-11-29': ['10:00 AM', '2:00 PM'],
-    '2026-11-30': ['11:00 AM', '2:00 PM', '5:00 PM'],
-    '2026-12-01': ['10:00 AM', '1:30 PM', '4:30 PM'],
-    '2026-12-02': ['10:00 AM', '1:00 PM', '4:00 PM'],
-    '2026-12-05': ['10:00 AM', '1:00 PM', '4:00 PM'],
-  };
-
-  // Free-Text Studio Expenses
-  final List<StudioExpense> expenses = [
-    StudioExpense(
-      id: 'EXP-1',
-      itemDescription: 'Sabon (Antibacterial Hand Wash)',
-      amount: 100,
-      monthKey: 'Nov 2026',
-      dateLogged: '2026-11-20',
-    ),
-    StudioExpense(
-      id: 'EXP-2',
-      itemDescription: 'Studio Electricity Bill Share',
-      amount: 850,
-      monthKey: 'Nov 2026',
-      dateLogged: '2026-11-22',
-    ),
-    StudioExpense(
-      id: 'EXP-3',
-      itemDescription: 'BIAB Builder Gel & Top Coat Restock',
-      amount: 650,
-      monthKey: 'Nov 2026',
-      dateLogged: '2026-11-25',
-    ),
-    StudioExpense(
-      id: 'EXP-4',
-      itemDescription: 'Soft Gel Tips & Nail Art Chrome Set',
-      amount: 550,
-      monthKey: 'Dec 2026',
-      dateLogged: '2026-12-01',
-    ),
-  ];
-
-  // Appointments
-  final List<Appointment> appointments = [
-    Appointment(
-      id: 'APT-101',
-      clientEmail: 'angela@shobeclaws.ph',
-      clientName: 'Angela Reyes',
-      serviceName: 'BIAB',
-      nailShape: 'Almond',
-      nailLength: 'Short',
-      date: '2026-11-28',
-      monthKey: 'Nov 2026',
-      time: '2:00 PM',
-      addOns: ['French Tip (+₱100)'],
-      totalPrice: 700,
-      downpaymentPaid: 200,
-      notes: 'Sheer nude base with burgundy French tip',
-      status: 'Confirmed',
-    ),
-    Appointment(
-      id: 'APT-102',
-      clientEmail: 'bianca@gmail.com',
-      clientName: 'Bianca Cruz',
-      serviceName: 'Gel Extension',
-      nailShape: 'Coffin',
-      nailLength: 'Medium (+₱100)',
-      date: '2026-11-24',
-      monthKey: 'Nov 2026',
-      time: '1:00 PM',
-      addOns: ['Nail Art (+₱200)'],
-      totalPrice: 1500,
-      downpaymentPaid: 200,
-      notes: '3D flower inspo on ring fingers',
-      status: 'Confirmed',
-    ),
-    Appointment(
-      id: 'APT-103',
-      clientEmail: 'angela@shobeclaws.ph',
-      clientName: 'Angela Reyes',
-      serviceName: 'Gel Manicure',
-      nailShape: 'Almond',
-      nailLength: 'Short',
-      date: '2026-11-15',
-      monthKey: 'Nov 2026',
-      time: '10:00 AM',
-      addOns: [],
-      totalPrice: 500,
-      downpaymentPaid: 200,
-      notes: 'Clean rosy nude shade',
-      status: 'Confirmed',
-    ),
-    Appointment(
-      id: 'APT-104',
-      clientEmail: 'bianca@gmail.com',
-      clientName: 'Bianca Cruz',
-      serviceName: 'Gel Extension',
-      nailShape: 'Coffin',
-      nailLength: 'Long (+₱200)',
-      date: '2026-12-05',
-      monthKey: 'Dec 2026',
-      time: '1:00 PM',
-      addOns: ['Soak-Off Removal (+₱150)', 'Nail Art (+₱200)'],
-      totalPrice: 1750,
-      downpaymentPaid: 200,
-      notes: 'Holiday chrome & pearl set',
-      status: 'Pending Tech Approval',
-    ),
-  ];
-
-  // Notifications List
-  final List<AppNotification> notifications = [
-    AppNotification(
-      id: 'NOTIF-1',
-      recipientEmail: 'angela@shobeclaws.ph',
-      title: '⏰ Appointment Reminder Today!',
-      body:
-          'Hi Angela! Friendly reminder for your confirmed BIAB session today (2026-11-28) at 2:00 PM. Please arrive 10 mins early.',
-      timestamp: '8:00 AM • Today',
-      isReminder: true,
-    ),
-    AppNotification(
-      id: 'NOTIF-2',
-      recipientEmail: 'angela@shobeclaws.ph',
-      title: '✅ Booking Confirmed by Nail Tech',
-      body:
-          'Nail Tech Shobe confirmed your BIAB appointment. Your ₱200 downpayment is recorded.',
-      timestamp: 'Yesterday',
-    ),
-  ];
-
-  // Catalog of Nail Services
   final List<NailService> services = const [
     NailService(
-      id: 'srv_1',
-      name: 'Gel Manicure',
-      category: 'Gel',
-      longevityBadge: 'Lasts 2–3 Weeks',
-      basePrice: 500,
-      duration: '1–1.5 hours',
-      inclusion: 'Dry Cuticle Care + Prep + Gel Polish',
-      description:
-          'High-gloss UV/LED cured gel polish on natural nails for vibrant, chip-free shine without drying time.',
-      aftercareTips: [
-        'Iwasang ibabad nang matagal sa mainit na tubig sa unang 24 oras.',
-        'Maglagay ng cuticle oil araw-araw para hindi mag-dry ang gilid ng kuko.',
-        'Magsuot ng gloves kapag naghuhugas ng pinggan o gumagamit ng matapang na sabon.',
-      ],
-      imagePath: 'assets/images/gel_manicure.jpg',
-    ),
-    NailService(
-      id: 'srv_2',
-      name: 'Gel Extension',
-      category: 'Extensions',
-      longevityBadge: 'Lasts 3–4 Weeks',
-      basePrice: 1200,
-      duration: '2–2.5 hours',
-      inclusion: 'Soft Gel Full-Cover Tips + Shaping + Gel Color',
-      description:
-          'Lightweight, flexible soft gel extensions sculpted to your dream length and shape without damaging natural nails.',
-      aftercareTips: [
-        'Gamitin ang dulo ng daliri (pads) at huwag ang dulo ng kuko sa pagbubukas ng lata o packages.',
-        'Iwasang kutkutin o hilahin ang extensions—magpa-book ng proper Soak-Off Removal.',
-        'Mag-apply ng cuticle oil gabi-gabi para mapanatiling flexible ang soft gel.',
-      ],
-      imagePath: 'assets/images/gel_extension.jpg',
-    ),
-    NailService(
-      id: 'srv_3',
-      name: 'Nail Art',
-      category: 'Art',
-      longevityBadge: 'Lasts 3 Weeks',
-      basePrice: 800,
-      duration: '1.5–2 hours',
-      inclusion: 'Base Gel + Hand-Painted Art / 3D Charms',
-      description:
-          'Bespoke minimalist, aura, chrome, or 3D floral nail art sealed with scratch-resistant tempered top coat.',
-      aftercareTips: [
-        'Iwasang ikaskas ang 3D charms o chrome finish sa matitigas na bagay.',
-        'Huwag gumamit ng regular acetone sa ibabaw ng nail art.',
-        'Magpa-recoat o refill pagkatapos ng 3 linggo para manatiling makintab.',
-      ],
-      imagePath: 'assets/images/nail_art.jpg',
-    ),
-    NailService(
-      id: 'srv_4',
-      name: 'BIAB',
+      id: 'biab',
+      name: 'Structured BIAB Overlay',
       category: 'BIAB',
-      longevityBadge: 'Best Seller • Lasts 3–4 Weeks',
-      basePrice: 600,
-      duration: '2–3 hours',
-      inclusion: 'Russian Cuticle Prep + Builder In A Bottle',
+      basePrice: 950,
+      duration: '90 mins',
+      longevity: 'Lasts 3–4 Weeks',
       description:
-          'Builder In A Bottle strengthens weak, thin, or brittle natural nails so they grow long and healthy without breaking.',
-      aftercareTips: [
-        'Perfect para sa nagpapahaba ng natural nails—iwasan ang pagkagat o pagbaluktot ng kuko.',
-        'Panatilihing moisturized ang cuticles gamit ang cuticle oil 2x a day.',
-        'Magpa-infill o removal tuwing 3–4 weeks para balance pa rin ang apex ng kuko.',
+          'Builder-in-a-Bottle reinforcing overlay that strengthens natural nails with a smooth, self-leveling apex and glossy finish.',
+      aftercareTip:
+          'Apply cuticle oil twice daily and avoid using nails as tools to maintain 3–4 weeks of lift-free retention.',
+      imageAsset: kServiceBiabAsset,
+      includedSteps: [
+        'Russian e-file cuticle prep & shaping',
+        'Dehydrator & acid-free primer bond',
+        'Structured BIAB apex overlay',
+        'Nourishing jojoba cuticle oil massage',
       ],
-      imagePath: 'assets/images/biab.jpg',
+    ),
+    NailService(
+      id: 'soft_gel',
+      name: 'Soft Gel Manicure',
+      category: 'Gel',
+      basePrice: 700,
+      duration: '60 mins',
+      longevity: 'Lasts 2–3 Weeks',
+      description:
+          'Lightweight, flexible Japanese/Korean soft gel color application with mirror-like shine and zero dry time.',
+      aftercareTip:
+          'Wear gloves when washing dishes with hot water to keep the high-gloss top coat crystal clear.',
+      imageAsset: kServiceGelAsset,
+      includedSteps: [
+        'Gentle nail shaping & buffing',
+        'Detailed cuticle clean-up',
+        '2 coats of pigmented Korean gel polish',
+        'Diamond non-wipe glossy top coat',
+      ],
+    ),
+    NailService(
+      id: 'gel_x',
+      name: 'Soft Gel Extensions (Gel-X)',
+      category: 'Extensions',
+      basePrice: 1350,
+      duration: '120 mins',
+      longevity: 'Lasts 3–4 Weeks',
+      description:
+          'Full-cover soft gel tips sculpted to your chosen silhouette for instant, lightweight length without harsh acrylic odor.',
+      aftercareTip:
+          'Book an infill or soak-off removal at week 3–4; never peel or force off extensions.',
+      imageAsset: kServiceExtensionsAsset,
+      includedSteps: [
+        'Custom tip sizing & cuticle prep',
+        'Extend gel full-well curing',
+        'Precision filing & shape refinement',
+        'Single-tone gel color + cuticle care',
+      ],
+    ),
+    NailService(
+      id: 'bespoke_art',
+      name: 'Bespoke Minimalist Nail Art Set',
+      category: 'Nail Art',
+      basePrice: 1200,
+      duration: '110 mins',
+      longevity: 'Lasts 3–4 Weeks',
+      description:
+          'Custom hand-painted micro-French, aura airbrush, chrome glaze, or 3D gel accents tailored to your mood board.',
+      aftercareTip:
+          'Avoid harsh acetone-based lotions and moisturize hands regularly to preserve chrome and 3D details.',
+      imageAsset: kServiceNailArtAsset,
+      includedSteps: [
+        'BIAB or soft gel base prep',
+        'Custom shade & design consultation',
+        'Hand-painted art / chrome / charm placement',
+        'Double-sealed scratch-resistant top coat',
+      ],
+    ),
+    NailService(
+      id: 'removal_care',
+      name: 'Gentle Soak-Off & Nail Rehab',
+      category: 'Care & Removal',
+      basePrice: 450,
+      duration: '45 mins',
+      longevity: 'Healthy Reset',
+      description:
+          'Damage-free e-file debulking and warm steam/foil soak-off followed by keratin nail bed strengthening treatment.',
+      aftercareTip:
+          'Keep nails hydrated with keratin serum for 48 hours after removal for optimal nail plate recovery.',
+      imageAsset: kServiceRemovalAsset,
+      includedSteps: [
+        'Safe top-layer debulking',
+        'Gentle acetone wrap soak-off',
+        'Cuticle tidy & length balancing',
+        'IBX / keratin strengthening serum',
+      ],
     ),
   ];
 
-  static String monthKeyFromIso(String isoDate) {
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  final List<AddOnOption> availableAddOns = const [
+    AddOnOption(id: 'french', name: 'Micro French Tips', price: 150),
+    AddOnOption(id: 'chrome', name: 'Pearl / Glazed Chrome', price: 180),
+    AddOnOption(id: 'aura', name: 'Airbrush Aura Blend', price: 200),
+    AddOnOption(id: 'charms', name: '3D Gel / Coquette Charms', price: 220),
+    AddOnOption(id: 'soakoff', name: 'Old Set Soak-Off Removal', price: 250),
+  ];
+
+  late final Map<DateTime, List<String>> _techOpenSlots;
+  late final List<Appointment> _appointments;
+  late final List<StudioExpense> _expenses;
+  late final List<MonthlySummaryRecord> _monthlySummaries;
+  late final List<AppNotification> _notifications;
+
+  StudioDataStore() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final tomorrow = today.add(const Duration(days: 1));
+    final day3 = today.add(const Duration(days: 3));
+    final day5 = today.add(const Duration(days: 5));
+    final day7 = today.add(const Duration(days: 7));
+
+    _techOpenSlots = {
+      today: ['10:00 AM', '01:30 PM', '04:00 PM'],
+      tomorrow: ['10:00 AM', '12:30 PM', '03:00 PM', '05:30 PM'],
+      day3: ['11:00 AM', '02:00 PM', '04:30 PM'],
+      day5: ['10:00 AM', '01:00 PM', '03:30 PM'],
+      day7: ['10:30 AM', '02:30 PM'],
+    };
+
+    final currentMonthKey = formatMonthKey(today);
+    final prevMonthDate = DateTime(today.year, today.month - 1, 1);
+    final prevMonthKey = formatMonthKey(prevMonthDate);
+
+    _appointments = [
+      Appointment(
+        id: 'APT-1041',
+        clientName: 'Angela Atibagos',
+        clientPhone: '0917 842 3910',
+        clientEmail: 'angela@shobeclaws.ph',
+        service: services[0],
+        nailShape: 'Almond',
+        nailLength: 'Medium (+₱100)',
+        addOns: [availableAddOns[1]],
+        totalPrice: 1230,
+        date: today,
+        timeSlot: '01:30 PM',
+        notes: 'Milky nude base with subtle pearl chrome please.',
+        status: AppointmentStatus.confirmed,
+        techResponseNote: 'Confirmed! ₱200 downpayment verified.',
+      ),
+      Appointment(
+        id: 'APT-1042',
+        clientName: 'Clarisse Mendoza',
+        clientPhone: '0918 302 1145',
+        clientEmail: 'clarisse.m@email.com',
+        service: services[2],
+        nailShape: 'Coffin',
+        nailLength: 'Long (+₱200)',
+        addOns: [availableAddOns[0], availableAddOns[3]],
+        totalPrice: 1920,
+        date: tomorrow,
+        timeSlot: '03:00 PM',
+        notes: 'Sage green micro french with tiny ribbon charms.',
+        status: AppointmentStatus.pendingApproval,
+      ),
+      Appointment(
+        id: 'APT-1038',
+        clientName: 'Bianca Reyes',
+        clientPhone: '0927 611 9082',
+        clientEmail: 'bianca.r@email.com',
+        service: services[3],
+        nailShape: 'Squoval',
+        nailLength: 'Short (Base)',
+        addOns: [availableAddOns[2]],
+        totalPrice: 1400,
+        date: today.subtract(const Duration(days: 4)),
+        timeSlot: '11:00 AM',
+        notes: 'Peach aura nails.',
+        status: AppointmentStatus.completed,
+        techResponseNote: 'Completed session.',
+      ),
+      Appointment(
+        id: 'APT-1029',
+        clientName: 'Katrina Lim',
+        clientPhone: '0917 990 4412',
+        clientEmail: 'katrina@email.com',
+        service: services[2],
+        nailShape: 'Almond',
+        nailLength: 'Medium (+₱100)',
+        addOns: [availableAddOns[0]],
+        totalPrice: 1600,
+        date: prevMonthDate.add(const Duration(days: 10)),
+        timeSlot: '02:00 PM',
+        notes: 'Classic bridal french extensions.',
+        status: AppointmentStatus.completed,
+      ),
     ];
-    final parts = isoDate.split('-');
-    if (parts.length < 2) return 'Nov 2026';
-    final year = parts[0];
-    final monthIdx = (int.tryParse(parts[1]) ?? 11) - 1;
-    return '${months[monthIdx.clamp(0, 11)]} $year';
+
+    _expenses = [
+      StudioExpense(
+        id: 'EXP-1',
+        title: 'Korean Gel Polish & BIAB Restock',
+        amount: 1450,
+        monthKey: currentMonthKey,
+        date: today.subtract(const Duration(days: 2)),
+      ),
+      StudioExpense(
+        id: 'EXP-2',
+        title: 'Disposable Files, Lint-Free Wipes & Acetone',
+        amount: 620,
+        monthKey: currentMonthKey,
+        date: today.subtract(const Duration(days: 1)),
+      ),
+      StudioExpense(
+        id: 'EXP-3',
+        title: 'Studio Electricity & Sanitizer Refill',
+        amount: 950,
+        monthKey: prevMonthKey,
+        date: prevMonthDate.add(const Duration(days: 15)),
+      ),
+    ];
+
+    _monthlySummaries = [
+      MonthlySummaryRecord(
+        monthKey: currentMonthKey,
+        extraClients: 14,
+        weeklyProfit: 3450,
+      ),
+      MonthlySummaryRecord(
+        monthKey: prevMonthKey,
+        extraClients: 22,
+        weeklyProfit: 4100,
+      ),
+    ];
+
+    _notifications = [
+      AppNotification(
+        id: 'N-1',
+        title: 'Same-Day Appointment Reminder',
+        body:
+            'Hi Angela! Reminder for your Structured BIAB Overlay today at 01:30 PM. Please arrive 5 mins early.',
+        timestamp: today.add(const Duration(hours: 8)),
+        isReminder: true,
+      ),
+      AppNotification(
+        id: 'N-2',
+        title: 'Booking Confirmed by Nail Tech',
+        body:
+            'Your booking APT-1041 has been confirmed. ₱200 downpayment is locked in.',
+        timestamp: today.subtract(const Duration(hours: 14)),
+      ),
+    ];
   }
 
-  // Register a new Client Account
-  String? registerClient({
-    required String name,
+  UserAccount? get currentUser => _currentUser;
+  UserRole get activeRole => _currentUser?.role ?? UserRole.client;
+  String get clientName => _clientName;
+  String get clientPhone => _clientPhone;
+  String get clientEmail => _clientEmail;
+  String get preferredShape => _preferredShape;
+  String get allergyNotes => _allergyNotes;
+  int get loyaltyStamps => _loyaltyStamps;
+
+  List<Appointment> get appointments => List.unmodifiable(_appointments);
+  List<StudioExpense> get expenses => List.unmodifiable(_expenses);
+  List<AppNotification> get notifications => List.unmodifiable(_notifications);
+
+  int get unreadNotificationCount =>
+      _notifications.where((n) => !n.isRead).length;
+
+  String? signIn({
     required String email,
     required String password,
+  }) {
+    final normalizedEmail = email.trim().toLowerCase();
+    for (final acc in _registeredAccounts) {
+      if (acc.email.toLowerCase() == normalizedEmail) {
+        if (acc.password != password) {
+          return 'Incorrect password. Please try again.';
+        }
+        _currentUser = acc;
+        if (acc.role == UserRole.client) {
+          _clientName = acc.name;
+          _clientEmail = acc.email;
+          _clientPhone = acc.phone;
+        }
+        notifyListeners();
+        return null;
+      }
+    }
+    return 'Account not found. Please check your email or sign up.';
+  }
+
+  String? registerAccount({
+    required String name,
+    required String phone,
+    required String email,
+    required String password,
+    required UserRole role,
+    String? studioInviteCode,
+  }) {
+    final normalizedEmail = email.trim().toLowerCase();
+    if (_registeredAccounts
+        .any((a) => a.email.toLowerCase() == normalizedEmail)) {
+      return 'An account with this email already exists.';
+    }
+    if (role == UserRole.nailTech &&
+        (studioInviteCode ?? '').trim().toUpperCase() != studioInviteCode) {
+      return 'Invalid Studio Invite Code. Contact studio owner (Hint: SHOBE2026).';
+    }
+
+    final newAcc = UserAccount(
+      id: 'acc_${DateTime.now().millisecondsSinceEpoch}',
+      name: name.trim(),
+      email: normalizedEmail,
+      phone: phone.trim(),
+      password: password,
+      role: role,
+    );
+    _registeredAccounts.add(newAcc);
+    _currentUser = newAcc;
+
+    if (role == UserRole.client) {
+      _clientName = newAcc.name;
+      _clientEmail = newAcc.email;
+      _clientPhone = newAcc.phone;
+      _loyaltyStamps = 1;
+    }
+
+    notifyListeners();
+    return null;
+  }
+
+  void signOut() {
+    _currentUser = null;
+    notifyListeners();
+  }
+
+  List<Appointment> get clientAppointments {
+    return _appointments
+        .where((a) => a.clientEmail.toLowerCase() == _clientEmail.toLowerCase())
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+  }
+
+  List<Appointment> get upcomingClientReminders {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return clientAppointments.where((a) {
+      final d = DateTime(a.date.year, a.date.month, a.date.day);
+      final diff = d.difference(today).inDays;
+      return (a.status == AppointmentStatus.confirmed ||
+              a.status == AppointmentStatus.pendingApproval) &&
+          diff >= 0 &&
+          diff <= 2;
+    }).toList();
+  }
+
+  DateTime _normalizeDate(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  bool isDateAvailable(DateTime day) {
+    final key = _normalizeDate(day);
+    final slots = _techOpenSlots[key];
+    return slots != null && slots.isNotEmpty;
+  }
+
+  List<String> getAvailableSlotsForDate(DateTime day) {
+    final key = _normalizeDate(day);
+    final openSlots = List<String>.from(_techOpenSlots[key] ?? []);
+    final bookedSlots = _appointments
+        .where(
+          (a) =>
+              _normalizeDate(a.date) == key &&
+              a.status != AppointmentStatus.cancelled,
+        )
+        .map((a) => a.timeSlot)
+        .toSet();
+    return openSlots.where((s) => !bookedSlots.contains(s)).toList();
+  }
+
+  List<String> getAllConfiguredSlotsForDate(DateTime day) {
+    return List<String>.from(_techOpenSlots[_normalizeDate(day)] ?? []);
+  }
+
+  void toggleTechSlot(DateTime day, String slot) {
+    final key = _normalizeDate(day);
+    final existing = List<String>.from(_techOpenSlots[key] ?? []);
+    if (existing.contains(slot)) {
+      existing.remove(slot);
+    } else {
+      existing.add(slot);
+    }
+    if (existing.isEmpty) {
+      _techOpenSlots.remove(key);
+    } else {
+      _techOpenSlots[key] = existing;
+    }
+    notifyListeners();
+  }
+
+  void openFullDayForTech(DateTime day) {
+    final key = _normalizeDate(day);
+    _techOpenSlots[key] = ['10:00 AM', '12:30 PM', '03:00 PM', '05:30 PM'];
+    notifyListeners();
+  }
+
+  void closeFullDayForTech(DateTime day) {
+    _techOpenSlots.remove(_normalizeDate(day));
+    notifyListeners();
+  }
+
+  Appointment createBooking({
+    required NailService service,
+    required String nailShape,
+    required String nailLength,
+    required List<AddOnOption> addOns,
+    required int totalPrice,
+    required DateTime date,
+    required String timeSlot,
+    required String notes,
+  }) {
+    final newApt = Appointment(
+      id: 'APT-${1043 + _appointments.length}',
+      clientName: _clientName,
+      clientPhone: _clientPhone,
+      clientEmail: _clientEmail,
+      service: service,
+      nailShape: nailShape,
+      nailLength: nailLength,
+      addOns: addOns,
+      totalPrice: totalPrice,
+      downpaymentAmount: requiredDownpayment,
+      date: _normalizeDate(date),
+      timeSlot: timeSlot,
+      notes: notes.trim(),
+      status: AppointmentStatus.pendingApproval,
+      downpaymentAcknowledged: true,
+    );
+
+    _appointments.insert(0, newApt);
+    _notifications.insert(
+      0,
+      AppNotification(
+        id: 'N-${DateTime.now().millisecondsSinceEpoch}',
+        title: 'Booking Request Submitted',
+        body:
+            '${service.name} on ${formatShortDate(date)} ($timeSlot) is awaiting Nail Tech confirmation. ₱200 downpayment noted.',
+        timestamp: DateTime.now(),
+      ),
+    );
+    notifyListeners();
+    return newApt;
+  }
+
+  AppointmentStatus? cancelAppointment(String id) {
+    final idx = _appointments.indexWhere((a) => a.id == id);
+    if (idx == -1) return null;
+    final previous = _appointments[idx].status;
+    _appointments[idx] = _appointments[idx].copyWith(
+      status: AppointmentStatus.cancelled,
+      techResponseNote:
+          'Cancelled by client (₱200 downpayment non-refundable policy applied).',
+    );
+    _notifications.insert(
+      0,
+      AppNotification(
+        id: 'N-${DateTime.now().millisecondsSinceEpoch}',
+        title: 'Appointment Cancelled',
+        body:
+            'Booking ${_appointments[idx].id} was cancelled. Per studio policy, the ₱200 downpayment is forfeited.',
+        timestamp: DateTime.now(),
+      ),
+    );
+    notifyListeners();
+    return previous;
+  }
+
+  void restoreAppointment(String id, AppointmentStatus previousStatus) {
+    final idx = _appointments.indexWhere((a) => a.id == id);
+    if (idx == -1) return;
+    _appointments[idx] = _appointments[idx].copyWith(
+      status: previousStatus,
+      techResponseNote: 'Restored by client.',
+    );
+    notifyListeners();
+  }
+
+  void updateAppointmentStatus(
+    String id,
+    AppointmentStatus newStatus, {
+    String? techNote,
+  }) {
+    final idx = _appointments.indexWhere((a) => a.id == id);
+    if (idx == -1) return;
+    final old = _appointments[idx];
+    _appointments[idx] = old.copyWith(
+      status: newStatus,
+      techResponseNote: techNote,
+    );
+
+    if (newStatus == AppointmentStatus.confirmed) {
+      _notifications.insert(
+        0,
+        AppNotification(
+          id: 'N-${DateTime.now().millisecondsSinceEpoch}',
+          title: 'Nail Tech Confirmed Your Slot!',
+          body:
+              '${old.service.name} on ${formatShortDate(old.date)} at ${old.timeSlot} is confirmed.',
+          timestamp: DateTime.now(),
+        ),
+      );
+    } else if (newStatus == AppointmentStatus.completed &&
+        old.status != AppointmentStatus.completed) {
+      if (_loyaltyStamps < 8) {
+        _loyaltyStamps += 1;
+      }
+    }
+    notifyListeners();
+  }
+
+  void markAllNotificationsRead() {
+    for (final n in _notifications) {
+      n.isRead = true;
+    }
+    notifyListeners();
+  }
+
+  void updateClientProfile({
+    required String name,
     required String phone,
     required String preferredShape,
+    required String allergyNotes,
   }) {
-    final exists = registeredClients
-        .any((c) => c.email.toLowerCase() == email.trim().toLowerCase());
-    if (exists) {
-      return 'Email is already registered as a Client. Please sign in.';
-    }
-    registeredClients.add(
-      ClientAccount(
-        name: name.trim(),
-        email: email.trim(),
-        password: password,
-        phone: phone.trim(),
-        preferredShape: preferredShape,
-      ),
-    );
-    notifyListeners();
-    return null;
-  }
-
-  // Register a new Nail Tech Account
-  String? registerNailTech({
-    required String name,
-    required String email,
-    required String password,
-    required String specialty,
-    required String inviteCode,
-  }) {
-    if (inviteCode.trim().toUpperCase() != studioTechInviteCode) {
-      return 'Invalid Studio Invite Code. Ask the salon owner for the Nail Tech code.';
-    }
-    final exists = registeredTechs
-        .any((t) => t.email.toLowerCase() == email.trim().toLowerCase());
-    if (exists) {
-      return 'Email is already registered as a Nail Tech.';
-    }
-    registeredTechs.add(
-      NailTechAccount(
-        name: name.trim(),
-        email: email.trim(),
-        password: password,
-        specialty: specialty.trim().isEmpty ? 'Nail Artist' : specialty.trim(),
-      ),
-    );
-    notifyListeners();
-    return null;
-  }
-
-  ClientAccount? loginClient(String email, String password) {
-    try {
-      return registeredClients.firstWhere(
-        (c) =>
-            c.email.toLowerCase() == email.trim().toLowerCase() &&
-            c.password == password,
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  NailTechAccount? loginNailTech(String email, String password) {
-    try {
-      return registeredTechs.firstWhere(
-        (t) =>
-            t.email.toLowerCase() == email.trim().toLowerCase() &&
-            t.password == password,
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  void addAppointment(Appointment apt) {
-    appointments.insert(0, apt);
-    techCalendarSlots[apt.date]?.remove(apt.time);
-    ensureMonthExists(apt.monthKey);
-    notifications.insert(
-      0,
-      AppNotification(
-        id: 'NOTIF-${DateTime.now().millisecondsSinceEpoch}',
-        recipientEmail: apt.clientEmail,
-        title: '📩 Booking Request Submitted',
-        body:
-            'Your ${apt.serviceName} request on ${apt.date} at ${apt.time} (₱200 downpayment recorded) is awaiting Nail Tech confirmation.',
-        timestamp: 'Just now',
-      ),
-    );
+    _clientName = name.trim();
+    _clientPhone = phone.trim();
+    _preferredShape = preferredShape;
+    _allergyNotes = allergyNotes.trim();
     notifyListeners();
   }
 
-  void updateAppointmentStatus(String id, String newStatus) {
-    final idx = appointments.indexWhere((a) => a.id == id);
-    if (idx == -1) return;
-    final apt = appointments[idx];
-    apt.status = newStatus;
+  List<String> get trackedMonths {
+    final keys = <String>{
+      for (final s in _monthlySummaries) s.monthKey,
+      formatMonthKey(DateTime.now()),
+      for (final a in _appointments) formatMonthKey(a.date),
+      for (final e in _expenses) e.monthKey,
+    };
+    return keys.toList();
+  }
 
-    if (newStatus == 'Confirmed') {
-      final clientIdx = registeredClients
-          .indexWhere((c) => c.email.toLowerCase() == apt.clientEmail.toLowerCase());
-      if (clientIdx != -1) {
-        registeredClients[clientIdx].loyaltyStamps =
-            (registeredClients[clientIdx].loyaltyStamps + 1).clamp(0, 5);
-      }
-      notifications.insert(
+  MonthlySummaryRecord getSummaryForMonth(String monthKey) {
+    return _monthlySummaries.firstWhere(
+      (s) => s.monthKey == monthKey,
+      orElse: () => MonthlySummaryRecord(monthKey: monthKey),
+    );
+  }
+
+  void addCustomMonth(String monthLabel, {int initialWeeklyProfit = 0}) {
+    final clean = monthLabel.trim();
+    if (clean.isEmpty) return;
+    final exists = _monthlySummaries
+        .any((s) => s.monthKey.toLowerCase() == clean.toLowerCase());
+    if (!exists) {
+      _monthlySummaries.insert(
         0,
-        AppNotification(
-          id: 'NOTIF-${DateTime.now().millisecondsSinceEpoch}',
-          recipientEmail: apt.clientEmail,
-          title: '✅ Appointment Confirmed by Nail Tech!',
-          body:
-              'Your ${apt.serviceName} on ${apt.date} at ${apt.time} is confirmed! See you at Shobe.claws.',
-          timestamp: 'Just now',
+        MonthlySummaryRecord(
+          monthKey: clean,
+          extraClients: 0,
+          weeklyProfit: initialWeeklyProfit,
         ),
       );
-      notifications.insert(
-        0,
-        AppNotification(
-          id: 'REM-${DateTime.now().millisecondsSinceEpoch}',
-          recipientEmail: apt.clientEmail,
-          title: '🔔 Same-Day Reminder Scheduled',
-          body:
-              'Automatic reminder set for ${apt.date} before your ${apt.time} appointment.',
-          timestamp: 'Scheduled',
-          isReminder: true,
-        ),
-      );
-    } else if (newStatus == 'Declined') {
-      techCalendarSlots[apt.date]?.add(apt.time);
-      notifications.insert(
-        0,
-        AppNotification(
-          id: 'NOTIF-${DateTime.now().millisecondsSinceEpoch}',
-          recipientEmail: apt.clientEmail,
-          title: '❌ Slot Unavailable',
-          body:
-              'Your requested slot on ${apt.date} (${apt.time}) was declined. Please choose another available date.',
-          timestamp: 'Just now',
-        ),
-      );
-    }
-    notifyListeners();
-  }
-
-  void cancelAppointment(String id) {
-    final idx = appointments.indexWhere((a) => a.id == id);
-    if (idx == -1) return;
-    final apt = appointments[idx];
-    apt.status = 'Canceled';
-    techCalendarSlots[apt.date]?.add(apt.time);
-    notifications.insert(
-      0,
-      AppNotification(
-        id: 'NOTIF-${DateTime.now().millisecondsSinceEpoch}',
-        recipientEmail: apt.clientEmail,
-        title: '⚠️ Appointment Canceled',
-        body:
-            'Your ${apt.serviceName} booking on ${apt.date} was canceled. Per studio policy, the ₱200 downpayment serves as the cancellation fee.',
-        timestamp: 'Just now',
-      ),
-    );
-    notifyListeners();
-  }
-
-  void restoreCanceledAppointment(String id) {
-    final idx = appointments.indexWhere((a) => a.id == id);
-    if (idx == -1) return;
-    final apt = appointments[idx];
-    apt.status = 'Pending Tech Approval';
-    techCalendarSlots[apt.date]?.remove(apt.time);
-    notifyListeners();
-  }
-
-  void toggleCalendarSlot(String isoDate, String slot) {
-    final slots = techCalendarSlots[isoDate] ?? [];
-    if (slots.contains(slot)) {
-      slots.remove(slot);
-    } else {
-      slots.add(slot);
-    }
-    techCalendarSlots[isoDate] = slots;
-    notifyListeners();
-  }
-
-  // Ensure a month record exists
-  void ensureMonthExists(String monthName) {
-    final exists = customMonths
-        .any((m) => m.monthName.toLowerCase() == monthName.trim().toLowerCase());
-    if (!exists && monthName.trim().isNotEmpty) {
-      customMonths.add(MonthlyFinanceRecord(monthName: monthName.trim()));
-    }
-  }
-
-  // Manually add a new month chosen by Nail Tech
-  String? addCustomMonth(String monthName, double initialWeeklyProfit) {
-    final trimmed = monthName.trim();
-    if (trimmed.isEmpty) return 'Please enter a month name.';
-    final exists = customMonths
-        .any((m) => m.monthName.toLowerCase() == trimmed.toLowerCase());
-    if (exists) return 'This month already exists in your tracker.';
-    customMonths.add(
-      MonthlyFinanceRecord(
-        monthName: trimmed,
-        weeklyProfit: initialWeeklyProfit,
-        manualClientAdjustment: 0,
-      ),
-    );
-    notifyListeners();
-    return null;
-  }
-
-  // Edit Weekly Profit & Extra Walk-In Clients for a specific month
-  void updateMonthWeeklyProfitAndClients({
-    required String monthName,
-    required double newWeeklyProfit,
-    required int walkInClients,
-  }) {
-    final idx = customMonths
-        .indexWhere((m) => m.monthName.toLowerCase() == monthName.toLowerCase());
-    if (idx != -1) {
-      customMonths[idx].weeklyProfit = newWeeklyProfit;
-      customMonths[idx].manualClientAdjustment = walkInClients;
       notifyListeners();
     }
   }
 
-  // Log ANY Free-Text Expense
-  void addFreeTextExpense({
-    required String description,
-    required double amount,
+  void updateMonthlySummary(
+    String monthKey, {
+    required int extraClients,
+    required int weeklyProfit,
+  }) {
+    final idx = _monthlySummaries.indexWhere((s) => s.monthKey == monthKey);
+    final updated = MonthlySummaryRecord(
+      monthKey: monthKey,
+      extraClients: extraClients < 0 ? 0 : extraClients,
+      weeklyProfit: weeklyProfit < 0 ? 0 : weeklyProfit,
+    );
+    if (idx == -1) {
+      _monthlySummaries.insert(0, updated);
+    } else {
+      _monthlySummaries[idx] = updated;
+    }
+    notifyListeners();
+  }
+
+  void addExpense({
+    required String title,
+    required int amount,
     required String monthKey,
   }) {
-    final now = DateTime.now();
-    final dateStr =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-    ensureMonthExists(monthKey);
-    expenses.insert(
+    if (title.trim().isEmpty || amount <= 0) return;
+    _expenses.insert(
       0,
       StudioExpense(
-        id: 'EXP-${now.millisecondsSinceEpoch}',
-        itemDescription: description.trim(),
+        id: 'EXP-${DateTime.now().millisecondsSinceEpoch}',
+        title: title.trim(),
         amount: amount,
         monthKey: monthKey,
-        dateLogged: dateStr,
+        date: DateTime.now(),
       ),
     );
     notifyListeners();
   }
 
   void deleteExpense(String id) {
-    expenses.removeWhere((e) => e.id == id);
+    _expenses.removeWhere((e) => e.id == id);
     notifyListeners();
   }
 
-  // Getters for Monthly Reports
-  List<String> get userCreatedMonths =>
-      customMonths.map((m) => m.monthName).toList();
-
-  MonthlyFinanceRecord getMonthRecord(String monthName) {
-    return customMonths.firstWhere(
-      (m) => m.monthName.toLowerCase() == monthName.toLowerCase(),
-      orElse: () => MonthlyFinanceRecord(monthName: monthName),
-    );
+  List<Appointment> appointmentsForMonth(String monthKey) {
+    return _appointments
+        .where(
+          (a) =>
+              formatMonthKey(a.date) == monthKey &&
+              a.status != AppointmentStatus.cancelled,
+        )
+        .toList();
   }
 
-  int totalClientsForMonth(String monthKey) {
-    final appClients = appointments
-        .where((a) =>
-            a.status == 'Confirmed' &&
-            a.monthKey.toLowerCase() == monthKey.toLowerCase())
-        .length;
-    final walkIns = getMonthRecord(monthKey).manualClientAdjustment;
-    return appClients + walkIns;
+  int clientCountForMonth(String monthKey) {
+    final bookedCount = appointmentsForMonth(monthKey).length;
+    final manualExtra = getSummaryForMonth(monthKey).extraClients;
+    return bookedCount + manualExtra;
   }
 
-  double salesForMonth(String monthKey) {
-    return appointments
-        .where((a) =>
-            a.status == 'Confirmed' &&
-            a.monthKey.toLowerCase() == monthKey.toLowerCase())
-        .fold(0.0, (sum, a) => sum + a.totalPrice);
+  int weeklyProfitForMonth(String monthKey) {
+    return getSummaryForMonth(monthKey).weeklyProfit;
   }
 
-  double expensesForMonth(String monthKey) {
-    return expenses
-        .where((e) => e.monthKey.toLowerCase() == monthKey.toLowerCase())
-        .fold(0.0, (sum, e) => sum + e.amount);
+  List<StudioExpense> expensesForMonth(String monthKey) {
+    return _expenses.where((e) => e.monthKey == monthKey).toList();
   }
 
-  double netProfitForMonth(String monthKey) {
-    return salesForMonth(monthKey) - expensesForMonth(monthKey);
+  int grossRevenueForMonth(String monthKey) {
+    final bookedRev = appointmentsForMonth(monthKey)
+        .fold<int>(0, (sum, item) => sum + item.totalPrice);
+    final cancelledFees = _appointments
+        .where(
+          (a) =>
+              formatMonthKey(a.date) == monthKey &&
+              a.status == AppointmentStatus.cancelled,
+        )
+        .fold<int>(0, (sum, item) => sum + item.downpaymentAmount);
+    return bookedRev + cancelledFees;
+  }
+
+  int totalExpensesForMonth(String monthKey) {
+    return expensesForMonth(monthKey)
+        .fold<int>(0, (sum, item) => sum + item.amount);
+  }
+
+  int netProfitForMonth(String monthKey) {
+    return grossRevenueForMonth(monthKey) - totalExpensesForMonth(monthKey);
   }
 }
 
-// ============================================================================
-// ROOT APP WIDGET & BOUTIQUE SALON TYPOGRAPHY THEME
-// ============================================================================
+class StudioScope extends InheritedNotifier<StudioDataStore> {
+  const StudioScope({
+    super.key,
+    required StudioDataStore store,
+    required super.child,
+  }) : super(notifier: store);
+
+  static StudioDataStore of(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<StudioScope>();
+    assert(scope != null, 'No StudioScope found in widget tree');
+    return scope!.notifier!;
+  }
+}
+
+String formatPeso(int amount) {
+  final str = amount.toString();
+  final buffer = StringBuffer();
+  for (int i = 0; i < str.length; i++) {
+    final reverseIdx = str.length - i;
+    if (i > 0 && reverseIdx % 3 == 0) buffer.write(',');
+    buffer.write(str[i]);
+  }
+  return '₱$buffer';
+}
+
+const List<String> _monthNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+String formatShortDate(DateTime date) {
+  return '${_monthNames[date.month - 1]} ${date.day}, ${date.year}';
+}
+
+String formatMonthKey(DateTime date) {
+  return '${_monthNames[date.month - 1]} ${date.year}';
+}
 
 class ShobeClawsApp extends StatefulWidget {
   const ShobeClawsApp({super.key});
-
-  static const Color sageGreen = Color(0xFF8E9B74);
-  static const Color creamBg = Color(0xFFFDFBF4);
-  static const Color softYellowCard = Color(0xFFFBF3D5);
-  static const Color dustyPink = Color(0xFFD9B6B6);
-  static const Color darkOlive = Color(0xFF424836);
-
-  static TextStyle brandTitleStyle({double size = 28, Color color = darkOlive}) {
-    return TextStyle(
-      fontFamily: 'Georgia',
-      fontSize: size,
-      fontWeight: FontWeight.w700,
-      fontStyle: FontStyle.italic,
-      letterSpacing: 0.6,
-      color: color,
-    );
-  }
-
-  static TextStyle sectionSerifStyle({double size = 18, Color color = darkOlive}) {
-    return TextStyle(
-      fontFamily: 'Georgia',
-      fontSize: size,
-      fontWeight: FontWeight.w700,
-      letterSpacing: 0.3,
-      color: color,
-    );
-  }
 
   @override
   State<ShobeClawsApp> createState() => _ShobeClawsAppState();
@@ -768,532 +1041,283 @@ class _ShobeClawsAppState extends State<ShobeClawsApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _store,
-      builder: (context, _) {
-        return MaterialApp(
-          title: 'Shobe.claws',
-          debugShowCheckedModeBanner: false,
-          theme: ThemeData(
-            useMaterial3: true,
-            scaffoldBackgroundColor: ShobeClawsApp.creamBg,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: ShobeClawsApp.sageGreen,
-              primary: ShobeClawsApp.sageGreen,
-              secondary: ShobeClawsApp.dustyPink,
-              surface: ShobeClawsApp.creamBg,
-            ),
-            textTheme: const TextTheme(
-              bodyMedium: TextStyle(
-                fontFamily: 'Trebuchet MS',
-                letterSpacing: 0.2,
-                color: Color(0xFF2F3327),
-              ),
-              titleMedium: TextStyle(
-                fontFamily: 'Georgia',
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            appBarTheme: const AppBarTheme(
-              backgroundColor: ShobeClawsApp.creamBg,
-              foregroundColor: ShobeClawsApp.darkOlive,
+    return StudioScope(
+      store: _store,
+      child: MaterialApp(
+        title: 'Shobe.claws',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          useMaterial3: true,
+          scaffoldBackgroundColor: kCreamBg,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: kSageOlive,
+            primary: kSageOlive,
+            secondary: kDustyPink,
+            surface: kCreamBg,
+          ),
+          appBarTheme: AppBarTheme(
+            backgroundColor: kCreamBg,
+            foregroundColor: kCharcoal,
+            elevation: 0,
+            centerTitle: false,
+            titleTextStyle: kDisplaySerif(size: 22),
+          ),
+          elevatedButtonTheme: ElevatedButtonThemeData(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: kSageOlive,
+              foregroundColor: Colors.white,
               elevation: 0,
-              centerTitle: false,
-              titleTextStyle: TextStyle(
-                fontFamily: 'Georgia',
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.4,
-                color: ShobeClawsApp.darkOlive,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
               ),
-            ),
-            elevatedButtonTheme: ElevatedButtonThemeData(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: ShobeClawsApp.sageGreen,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                textStyle: const TextStyle(
-                  fontFamily: 'Trebuchet MS',
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.4,
-                ),
-              ),
-            ),
-            inputDecorationTheme: InputDecorationTheme(
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: ShobeClawsApp.sageGreen.withOpacity(0.4)),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: ShobeClawsApp.sageGreen.withOpacity(0.4)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: ShobeClawsApp.sageGreen, width: 1.8),
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 15,
               ),
             ),
           ),
-          home: SplashScreen(store: _store),
-        );
-      },
-    );
-  }
-}
-
-Widget buildNailImage(String path, {double? width, double? height}) {
-  return Image.asset(
-    path,
-    width: width,
-    height: height,
-    fit: BoxFit.cover,
-    errorBuilder: (context, error, stackTrace) {
-      return Container(
-        width: width,
-        height: height,
-        color: ShobeClawsApp.dustyPink.withOpacity(0.45),
-        child: const Icon(Icons.spa_outlined, color: ShobeClawsApp.darkOlive, size: 30),
-      );
-    },
-  );
-}
-
-// ============================================================================
-// SCREEN 1: SPLASH SCREEN
-// ============================================================================
-
-class SplashScreen extends StatefulWidget {
-  final StudioDataStore store;
-  const SplashScreen({super.key, required this.store});
-
-  @override
-  State<SplashScreen> createState() => _SplashScreenState();
-}
-
-class _SplashScreenState extends State<SplashScreen> {
-  @override
-  void initState() {
-    super.initState();
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => AuthScreen(store: widget.store)),
-        );
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          buildNailImage('assets/images/splash_nails.jpg'),
-          Container(color: Colors.black.withOpacity(0.22)),
-          Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 175,
-                  height: 175,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: ShobeClawsApp.dustyPink.withOpacity(0.92),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.15),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Text(
-                      'Shobe.\nclaws',
-                      textAlign: TextAlign.center,
-                      style: ShobeClawsApp.brandTitleStyle(size: 30).copyWith(height: 1.05),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                const CircularProgressIndicator(color: Colors.white),
-              ],
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: kSageOlive.withValues(alpha: 0.25)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: kSageOlive.withValues(alpha: 0.25)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: kSageOlive, width: 1.6),
             ),
           ),
-        ],
+        ),
+        home: const SplashScreen(),
       ),
     );
   }
 }
 
-// ============================================================================
-// SCREEN 2: AUTH SCREEN (Sign In & Sign Up for BOTH Client and Nail Tech)
-// ============================================================================
-
-class AuthScreen extends StatefulWidget {
-  final StudioDataStore store;
-  const AuthScreen({super.key, required this.store});
+class WaveHeaderClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    return Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width, size.height * 0.84)
+      ..cubicTo(
+        size.width * 0.72,
+        size.height * 1.03,
+        size.width * 0.34,
+        size.height * 0.68,
+        0,
+        size.height * 0.85,
+      )
+      ..close();
+  }
 
   @override
-  State<AuthScreen> createState() => _AuthScreenState();
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }
 
-class _AuthScreenState extends State<AuthScreen> {
-  bool _isSignUp = false;
-  bool _isNailTechRole = false;
+class TopographicWavePainter extends CustomPainter {
+  final Color baseColor;
+  final Color lineColor;
 
-  final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _phoneController = TextEditingController();
-  final _specialtyController = TextEditingController();
-  final _inviteCodeController = TextEditingController();
-  final _emailController = TextEditingController(text: 'angela@shobeclaws.ph');
-  final _passwordController = TextEditingController(text: 'password123');
-  String _signupShape = 'Almond';
-  bool _obscurePassword = true;
-  String? _authError;
+  const TopographicWavePainter({
+    required this.baseColor,
+    required this.lineColor,
+  });
 
   @override
-  void dispose() {
-    _nameController.dispose();
-    _phoneController.dispose();
-    _specialtyController.dispose();
-    _inviteCodeController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
+  void paint(Canvas canvas, Size size) {
+    final fillPaint = Paint()..color = baseColor;
+    final wavePath = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width, size.height * 0.84)
+      ..cubicTo(
+        size.width * 0.72,
+        size.height * 1.03,
+        size.width * 0.34,
+        size.height * 0.68,
+        0,
+        size.height * 0.85,
+      )
+      ..close();
 
-  void _updateFormDefaults() {
-    _authError = null;
-    if (_isSignUp) {
-      _emailController.clear();
-      _passwordController.clear();
-    } else {
-      if (_isNailTechRole) {
-        _emailController.text = 'tech@shobeclaws.ph';
-        _passwordController.text = 'admin123';
-      } else {
-        _emailController.text = 'angela@shobeclaws.ph';
-        _passwordController.text = 'password123';
-      }
+    canvas.drawPath(wavePath, fillPaint);
+
+    canvas.save();
+    canvas.clipPath(wavePath);
+
+    final contourPaint = Paint()
+      ..color = lineColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25;
+
+    for (int i = 1; i <= 7; i++) {
+      final radiusX = size.width * (0.14 * i);
+      final radiusY = size.height * (0.11 * i);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(size.width * 0.62, size.height * 0.25),
+          width: radiusX * 1.9,
+          height: radiusY * 1.45,
+        ),
+        contourPaint,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(size.width * 0.22, size.height * 0.68),
+          width: radiusX * 1.6,
+          height: radiusY * 1.25,
+        ),
+        contourPaint,
+      );
     }
+    canvas.restore();
   }
 
-  void _submitAuth() {
-    setState(() => _authError = null);
-    if (!_formKey.currentState!.validate()) return;
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
 
-    if (!_isSignUp) {
-      if (_isNailTechRole) {
-        final tech = widget.store.loginNailTech(
-          _emailController.text,
-          _passwordController.text,
-        );
-        if (tech == null) {
-          setState(() => _authError = 'Invalid Nail Tech email or password.');
-          return;
-        }
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => NailTechMainShell(store: widget.store, tech: tech),
-          ),
-        );
-      } else {
-        final client = widget.store.loginClient(
-          _emailController.text,
-          _passwordController.text,
-        );
-        if (client == null) {
-          setState(() => _authError = 'Invalid client email or password.');
-          return;
-        }
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ClientMainShell(store: widget.store, client: client),
-          ),
-        );
-      }
-    } else {
-      if (_isNailTechRole) {
-        final err = widget.store.registerNailTech(
-          name: _nameController.text,
-          email: _emailController.text,
-          password: _passwordController.text,
-          specialty: _specialtyController.text,
-          inviteCode: _inviteCodeController.text,
-        );
-        if (err != null) {
-          setState(() => _authError = err);
-          return;
-        }
-        final tech = widget.store.loginNailTech(
-          _emailController.text,
-          _passwordController.text,
-        )!;
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => NailTechMainShell(store: widget.store, tech: tech),
-          ),
-        );
-      } else {
-        final err = widget.store.registerClient(
-          name: _nameController.text,
-          email: _emailController.text,
-          password: _passwordController.text,
-          phone: _phoneController.text,
-          preferredShape: _signupShape,
-        );
-        if (err != null) {
-          setState(() => _authError = err);
-          return;
-        }
-        final client = widget.store.loginClient(
-          _emailController.text,
-          _passwordController.text,
-        )!;
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ClientMainShell(store: widget.store, client: client),
-          ),
-        );
-      }
-    }
-  }
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final height = MediaQuery.of(context).size.height;
+
     return Scaffold(
-      body: Stack(
+      backgroundColor: Colors.white,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Positioned.fill(
-            child: buildNailImage('assets/images/splash_nails.jpg'),
-          ),
-          SafeArea(
-            child: Column(
+          SizedBox(
+            height: height * 0.56,
+            child: Stack(
               children: [
-                const Expanded(flex: 1, child: SizedBox()),
-                Expanded(
-                  flex: 6,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(22),
-                    decoration: const BoxDecoration(
-                      color: ShobeClawsApp.creamBg,
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-                    ),
-                    child: SingleChildScrollView(
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: ShobeClawsApp.softYellowCard,
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: _pillTab(
-                                      label: 'Sign In',
-                                      active: !_isSignUp,
-                                      onTap: () => setState(() {
-                                        _isSignUp = false;
-                                        _updateFormDefaults();
-                                      }),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: _pillTab(
-                                      label: 'Create Account',
-                                      active: _isSignUp,
-                                      onTap: () => setState(() {
-                                        _isSignUp = true;
-                                        _updateFormDefaults();
-                                      }),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: ChoiceChip(
-                                    label: const Center(child: Text('💅 Client Account')),
-                                    selected: !_isNailTechRole,
-                                    selectedColor: ShobeClawsApp.dustyPink,
-                                    onSelected: (_) => setState(() {
-                                      _isNailTechRole = false;
-                                      _updateFormDefaults();
-                                    }),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: ChoiceChip(
-                                    label: const Center(child: Text('✨ Nail Tech Account')),
-                                    selected: _isNailTechRole,
-                                    selectedColor: ShobeClawsApp.sageGreen,
-                                    labelStyle: TextStyle(
-                                      color: _isNailTechRole
-                                          ? Colors.white
-                                          : ShobeClawsApp.darkOlive,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                    onSelected: (_) => setState(() {
-                                      _isNailTechRole = true;
-                                      _updateFormDefaults();
-                                    }),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-
-                            Text(
-                              _isSignUp
-                                  ? (_isNailTechRole
-                                      ? 'Register Nail Tech Account'
-                                      : 'Create Client Account')
-                                  : (_isNailTechRole
-                                      ? 'Nail Tech Studio Sign In'
-                                      : 'Welcome Back, Gorgeous!'),
-                              style: ShobeClawsApp.sectionSerifStyle(size: 20),
-                            ),
-                            const SizedBox(height: 12),
-
-                            if (_isSignUp) ...[
-                              TextFormField(
-                                controller: _nameController,
-                                decoration: InputDecoration(
-                                  labelText:
-                                      _isNailTechRole ? 'Nail Tech Name' : 'Full Name',
-                                ),
-                                validator: (v) =>
-                                    (v == null || v.trim().isEmpty) ? 'Required field' : null,
-                              ),
-                              const SizedBox(height: 12),
-                              if (!_isNailTechRole) ...[
-                                TextFormField(
-                                  controller: _phoneController,
-                                  keyboardType: TextInputType.phone,
-                                  decoration:
-                                      const InputDecoration(labelText: 'Mobile Number'),
-                                  validator: (v) => (v == null || v.trim().length < 10)
-                                      ? 'Enter valid mobile number'
-                                      : null,
-                                ),
-                                const SizedBox(height: 12),
-                                DropdownButtonFormField<String>(
-                                  value: _signupShape,
-                                  decoration: const InputDecoration(
-                                      labelText: 'Favorite Nail Shape'),
-                                  items: ['Almond', 'Coffin', 'Square', 'Round', 'Stiletto']
-                                      .map((s) =>
-                                          DropdownMenuItem(value: s, child: Text(s)))
-                                      .toList(),
-                                  onChanged: (v) =>
-                                      setState(() => _signupShape = v ?? 'Almond'),
-                                ),
-                              ] else ...[
-                                TextFormField(
-                                  controller: _specialtyController,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Nail Specialty (e.g., BIAB, Nail Art)',
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                TextFormField(
-                                  controller: _inviteCodeController,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Studio Invite Code (Hint: SHOBE2026)',
-                                    prefixIcon: Icon(Icons.vpn_key_outlined),
-                                  ),
-                                  validator: (v) => (v == null || v.trim().isEmpty)
-                                      ? 'Studio Invite Code is required'
-                                      : null,
-                                ),
-                              ],
-                              const SizedBox(height: 12),
+                Positioned.fill(
+                  child: ClipPath(
+                    clipper: WaveHeaderClipper(),
+                    child: SalonImage(
+                      assetPath: kHeroAsset,
+                      fit: BoxFit.cover,
+                      overlay: Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.black.withValues(alpha: 0.35),
+                              kDustyPink.withValues(alpha: 0.55),
                             ],
-
-                            TextFormField(
-                              controller: _emailController,
-                              keyboardType: TextInputType.emailAddress,
-                              decoration: const InputDecoration(labelText: 'Email Address'),
-                              validator: (v) => (v == null || !v.contains('@'))
-                                  ? 'Enter a valid email'
-                                  : null,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.22),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.spa_outlined,
+                          size: 38,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Shobe.claws',
+                        style: kDisplaySerif(
+                          size: 34,
+                          color: Colors.white,
+                          weight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(32, 16, 32, 36),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Welcome',
+                    style: kDisplaySerif(
+                      size: 34,
+                      color: kCharcoal,
+                      weight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Book bespoke BIAB, soft gel, and nail extension sessions or manage your studio schedule effortlessly.',
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.55,
+                      color: kCharcoal.withValues(alpha: 0.65),
+                    ),
+                  ),
+                  const Spacer(),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(28),
+                      onTap: () {
+                        Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                            builder: (_) => const AuthScreen(),
+                          ),
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Continue',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: kCharcoal.withValues(alpha: 0.75),
+                              ),
                             ),
-                            const SizedBox(height: 12),
-
-                            TextFormField(
-                              controller: _passwordController,
-                              obscureText: _obscurePassword,
-                              decoration: InputDecoration(
-                                labelText: 'Password',
-                                suffixIcon: IconButton(
-                                  icon: Icon(_obscurePassword
-                                      ? Icons.visibility_off
-                                      : Icons.visibility),
-                                  onPressed: () => setState(
-                                      () => _obscurePassword = !_obscurePassword),
-                                ),
+                            const SizedBox(width: 12),
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: const BoxDecoration(
+                                color: kDustyPink,
+                                shape: BoxShape.circle,
                               ),
-                              validator: (v) => (v == null || v.length < 6)
-                                  ? 'Password must be at least 6 characters'
-                                  : null,
-                            ),
-
-                            if (_authError != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 10),
-                                child: Text(
-                                  _authError!,
-                                  style: const TextStyle(
-                                      color: Colors.red, fontWeight: FontWeight.w600),
-                                ),
-                              ),
-
-                            const SizedBox(height: 18),
-                            ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: _isNailTechRole
-                                    ? ShobeClawsApp.darkOlive
-                                    : ShobeClawsApp.dustyPink,
-                                foregroundColor: _isNailTechRole
-                                    ? Colors.white
-                                    : ShobeClawsApp.darkOlive,
-                              ),
-                              onPressed: _submitAuth,
-                              child: Text(
-                                _isSignUp
-                                    ? (_isNailTechRole
-                                        ? 'Create Nail Tech Account'
-                                        : 'Create Client Account')
-                                    : (_isNailTechRole
-                                        ? 'Sign In as Nail Tech'
-                                        : 'Sign In as Client'),
+                              child: const Icon(
+                                Icons.arrow_forward_rounded,
+                                color: Colors.white,
+                                size: 22,
                               ),
                             ),
                           ],
@@ -1301,123 +1325,523 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _pillTab({
-    required String label,
-    required bool active,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: active ? ShobeClawsApp.sageGreen : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({super.key});
+
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController(text: 'angela@shobeclaws.ph');
+  final _passwordCtrl = TextEditingController(text: 'password123');
+  final _inviteCodeCtrl = TextEditingController();
+
+  bool _isSignUp = false;
+  bool _rememberMe = true;
+  bool _obscurePassword = true;
+  UserRole _signUpRole = UserRole.client;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
+    _inviteCodeCtrl.dispose();
+    super.dispose();
+  }
+
+  void _switchMode(bool signUp) {
+    setState(() {
+      _isSignUp = signUp;
+      _formKey.currentState?.reset();
+      if (_isSignUp) {
+        _nameCtrl.clear();
+        _phoneCtrl.clear();
+        _emailCtrl.clear();
+        _passwordCtrl.clear();
+        _inviteCodeCtrl.clear();
+      } else {
+        _emailCtrl.text = 'angela@shobeclaws.ph';
+        _passwordCtrl.text = 'password123';
+      }
+    });
+  }
+
+  void _submit() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final store = StudioScope.of(context);
+    String? error;
+
+    if (_isSignUp) {
+      error = store.registerAccount(
+        name: _nameCtrl.text,
+        phone: _phoneCtrl.text,
+        email: _emailCtrl.text,
+        password: _passwordCtrl.text,
+        role: _signUpRole,
+        studioInviteCode: _inviteCodeCtrl.text,
+      );
+    } else {
+      error = store.signIn(
+        email: _emailCtrl.text,
+        password: _passwordCtrl.text,
+      );
+    }
+
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error),
+          backgroundColor: const Color(0xFFB3261E),
+          behavior: SnackBarBehavior.floating,
         ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
-            color: active ? Colors.white : ShobeClawsApp.darkOlive,
+      );
+      return;
+    }
+
+    final isTech = store.activeRole == UserRole.nailTech;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => isTech ? const NailTechShell() : const ClientShell(),
+      ),
+    );
+  }
+
+  InputDecoration _underlineFieldDecoration({
+    required String hint,
+    required IconData icon,
+    Widget? suffix,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(
+        color: kCharcoal.withValues(alpha: 0.42),
+        fontSize: 14,
+      ),
+      prefixIcon: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 19, color: kCharcoal.withValues(alpha: 0.55)),
+          const SizedBox(width: 10),
+          Container(
+            width: 1,
+            height: 18,
+            color: kCharcoal.withValues(alpha: 0.2),
           ),
+          const SizedBox(width: 10),
+        ],
+      ),
+      prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 36),
+      suffixIcon: suffix,
+      filled: false,
+      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+      enabledBorder: UnderlineInputBorder(
+        borderSide:
+            BorderSide(color: kDustyPink.withValues(alpha: 0.65), width: 1.3),
+      ),
+      focusedBorder: const UnderlineInputBorder(
+        borderSide: BorderSide(color: kDustyPink, width: 2),
+      ),
+      errorBorder: const UnderlineInputBorder(
+        borderSide: BorderSide(color: Color(0xFFB3261E), width: 1.3),
+      ),
+      focusedErrorBorder: const UnderlineInputBorder(
+        borderSide: BorderSide(color: Color(0xFFB3261E), width: 2),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final topWaveHeight = _isSignUp ? 175.0 : 245.0;
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: topWaveHeight,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: ClipPath(
+                      clipper: WaveHeaderClipper(),
+                      child: SalonImage(
+                        assetPath: kHeroAsset,
+                        fit: BoxFit.cover,
+                        overlay: Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.black.withValues(alpha: 0.42),
+                                kDustyPink.withValues(alpha: 0.52),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: Text(
+                          'Shobe.claws',
+                          style: kDisplaySerif(
+                            size: 26,
+                            color: Colors.white,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(28, 4, 28, 32),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _isSignUp ? 'Sign up' : 'Sign in',
+                      style: kDisplaySerif(
+                        size: 32,
+                        color: kCharcoal,
+                        weight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      width: 68,
+                      height: 3.5,
+                      decoration: BoxDecoration(
+                        color: kDustyPink,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    if (_isSignUp) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ChoiceChip(
+                              label: const Text('Client Account'),
+                              selected: _signUpRole == UserRole.client,
+                              selectedColor: kDustyPink.withValues(alpha: 0.25),
+                              onSelected: (_) =>
+                                  setState(() => _signUpRole = UserRole.client),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: ChoiceChip(
+                              label: const Text('Nail Tech Account'),
+                              selected: _signUpRole == UserRole.nailTech,
+                              selectedColor: kSageOlive.withValues(alpha: 0.25),
+                              onSelected: (_) => setState(
+                                () => _signUpRole = UserRole.nailTech,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Full Name',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                      TextFormField(
+                        controller: _nameCtrl,
+                        decoration: _underlineFieldDecoration(
+                          hint: 'Enter your full name',
+                          icon: Icons.person_outline_rounded,
+                        ),
+                        validator: (v) =>
+                            (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Mobile Number',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                      TextFormField(
+                        controller: _phoneCtrl,
+                        keyboardType: TextInputType.phone,
+                        decoration: _underlineFieldDecoration(
+                          hint: '09XX XXX XXXX',
+                          icon: Icons.phone_outlined,
+                        ),
+                        validator: (v) => (v == null || v.trim().length < 7)
+                            ? 'Enter valid mobile number'
+                            : null,
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    const Text(
+                      'Email',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                    TextFormField(
+                      controller: _emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: _underlineFieldDecoration(
+                        hint: 'demo@shobeclaws.ph',
+                        icon: Icons.mail_outline_rounded,
+                      ),
+                      validator: (v) => (v == null || !v.contains('@'))
+                          ? 'Enter valid email'
+                          : null,
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Password',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                    TextFormField(
+                      controller: _passwordCtrl,
+                      obscureText: _obscurePassword,
+                      decoration: _underlineFieldDecoration(
+                        hint: 'Enter your password',
+                        icon: Icons.lock_outline_rounded,
+                        suffix: IconButton(
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            size: 19,
+                            color: kCharcoal.withValues(alpha: 0.5),
+                          ),
+                          onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
+                        ),
+                      ),
+                      validator: (v) => (v == null || v.length < 4)
+                          ? 'Minimum 4 characters'
+                          : null,
+                    ),
+                    if (_isSignUp && _signUpRole == UserRole.nailTech) ...[
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Studio Invite Code',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                      TextFormField(
+                        controller: _inviteCodeCtrl,
+                        decoration: _underlineFieldDecoration(
+                          hint: 'SHOBE2026',
+                          icon: Icons.verified_user_outlined,
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Invite code required'
+                            : null,
+                      ),
+                    ],
+                    if (!_isSignUp) ...[
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: Checkbox(
+                              value: _rememberMe,
+                              activeColor: kDustyPink,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              onChanged: (v) =>
+                                  setState(() => _rememberMe = v ?? true),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'Remember Me',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const Spacer(),
+                          GestureDetector(
+                            onTap: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Client: angela@shobeclaws.ph / password123  |  Tech: tech@shobeclaws.ph / admin123',
+                                  ),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            },
+                            child: const Text(
+                              'Forgot Password?',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: kDustyPink,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 28),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: _submit,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: kDustyPink,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: Text(
+                          _isSignUp ? 'Create Account' : 'Sign in',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          _isSignUp
+                              ? 'Already have an Account? '
+                              : "Don't have an Account? ",
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: kCharcoal.withValues(alpha: 0.65),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => _switchMode(!_isSignUp),
+                          child: Text(
+                            _isSignUp ? 'Sign in' : 'Sign up',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: kDustyPink,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-// ============================================================================
-// PART A: CLIENT APPLICATION SHELL (Zero Nail Tech Access!)
-// ============================================================================
-
-class ClientMainShell extends StatefulWidget {
-  final StudioDataStore store;
-  final ClientAccount client;
-
-  const ClientMainShell({
-    super.key,
-    required this.store,
-    required this.client,
-  });
+class ClientShell extends StatefulWidget {
+  final int initialIndex;
+  const ClientShell({super.key, this.initialIndex = 0});
 
   @override
-  State<ClientMainShell> createState() => _ClientMainShellState();
+  State<ClientShell> createState() => _ClientShellState();
 }
 
-class _ClientMainShellState extends State<ClientMainShell> {
-  int _currentIndex = 0;
+class _ClientShellState extends State<ClientShell> {
+  late int _currentIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialIndex;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final clientAppointments = widget.store.appointments
-        .where((a) => a.clientEmail.toLowerCase() == widget.client.email.toLowerCase())
-        .toList();
-
-    final clientNotifications = widget.store.notifications
-        .where((n) => n.recipientEmail.toLowerCase() == widget.client.email.toLowerCase())
-        .toList();
-
     final pages = [
       ClientHomeScreen(
-        store: widget.store,
-        client: widget.client,
-        myAppointments: clientAppointments,
-        myNotifications: clientNotifications,
-        onNavigateTab: (idx) => setState(() => _currentIndex = idx),
+        onExploreServices: () => setState(() => _currentIndex = 1),
+        onViewSchedule: () => setState(() => _currentIndex = 2),
       ),
-      ClientScheduleScreen(
-        store: widget.store,
-        appointments: clientAppointments,
-        onBookNew: () => setState(() => _currentIndex = 2),
-      ),
-      ClientServicesScreen(
-        store: widget.store,
-        client: widget.client,
-      ),
-      ClientProfileScreen(
-        store: widget.store,
-        client: widget.client,
-        totalBookings: clientAppointments.length,
-      ),
+      const ServicesCatalogScreen(),
+      const ClientScheduleScreen(),
+      const ClientProfileScreen(),
     ];
 
     return Scaffold(
-      body: pages[_currentIndex],
+      body: IndexedStack(index: _currentIndex, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         backgroundColor: Colors.white,
-        indicatorColor: ShobeClawsApp.sageGreen.withOpacity(0.25),
+        indicatorColor: kDustyPink.withValues(alpha: 0.35),
         onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home, color: ShobeClawsApp.darkOlive),
+            selectedIcon: Icon(Icons.home_rounded, color: kSageOlive),
             label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.calendar_today_outlined),
-            selectedIcon: Icon(Icons.calendar_today, color: ShobeClawsApp.darkOlive),
-            label: 'My Schedule',
-          ),
-          NavigationDestination(
             icon: Icon(Icons.spa_outlined),
-            selectedIcon: Icon(Icons.spa, color: ShobeClawsApp.darkOlive),
+            selectedIcon: Icon(Icons.spa_rounded, color: kSageOlive),
             label: 'Services',
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person, color: ShobeClawsApp.darkOlive),
+            icon: Icon(Icons.calendar_today_outlined),
+            selectedIcon: Icon(Icons.calendar_today_rounded, color: kSageOlive),
+            label: 'My Schedule',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded, color: kSageOlive),
             label: 'Profile',
           ),
         ],
@@ -1426,466 +1850,391 @@ class _ClientMainShellState extends State<ClientMainShell> {
   }
 }
 
-// ============================================================================
-// CLIENT SCREEN 1: HOME
-// ============================================================================
-
 class ClientHomeScreen extends StatelessWidget {
-  final StudioDataStore store;
-  final ClientAccount client;
-  final List<Appointment> myAppointments;
-  final List<AppNotification> myNotifications;
-  final ValueChanged<int> onNavigateTab;
+  final VoidCallback onExploreServices;
+  final VoidCallback onViewSchedule;
 
   const ClientHomeScreen({
     super.key,
-    required this.store,
-    required this.client,
-    required this.myAppointments,
-    required this.myNotifications,
-    required this.onNavigateTab,
+    required this.onExploreServices,
+    required this.onViewSchedule,
   });
 
-  void _openNotifications(BuildContext context) {
-    for (final n in myNotifications) {
-      n.isRead = true;
-    }
+  void _showNotificationsSheet(BuildContext context, StudioDataStore store) {
+    store.markAllNotificationsRead();
     showModalBottomSheet(
       context: context,
-      backgroundColor: ShobeClawsApp.creamBg,
+      backgroundColor: kCreamBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Notifications & Reminders',
-                style: ShobeClawsApp.sectionSerifStyle(size: 18)),
-            const SizedBox(height: 12),
-            Expanded(
-              child: myNotifications.isEmpty
-                  ? const Center(child: Text('No notifications yet.'))
-                  : ListView.separated(
-                      itemCount: myNotifications.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
-                      itemBuilder: (_, idx) {
-                        final notif = myNotifications[idx];
-                        return Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: notif.isReminder
-                                ? ShobeClawsApp.softYellowCard
-                                : Colors.white,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                                color: ShobeClawsApp.sageGreen.withOpacity(0.35)),
+      builder: (_) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Notifications & Reminders', style: kDisplaySerif(size: 20)),
+              const SizedBox(height: 12),
+              if (store.notifications.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Text('No notifications yet.'),
+                )
+              else
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: store.notifications.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (_, i) {
+                      final n = store.notifications[i];
+                      return Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: n.isReminder ? kSoftYellow : Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: kSageOlive.withValues(alpha: 0.2),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              n.isReminder
+                                  ? Icons.alarm_rounded
+                                  : Icons.notifications_active_outlined,
+                              color: kSageOlive,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Expanded(
-                                    child: Text(notif.title,
-                                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                                  Text(
+                                    n.title,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13.5,
+                                    ),
                                   ),
-                                  Text(notif.timestamp,
-                                      style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    n.body,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      height: 1.35,
+                                    ),
+                                  ),
                                 ],
                               ),
-                              const SizedBox(height: 4),
-                              Text(notif.body, style: const TextStyle(fontSize: 13)),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final unreadCount = myNotifications.where((n) => !n.isRead).length;
-    final todayConfirmed = myAppointments
-        .where((a) => a.status == 'Confirmed' && a.date == '2026-11-28')
-        .toList();
+    final store = StudioScope.of(context);
+    final reminders = store.upcomingClientReminders;
 
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Shobe.claws', style: kDisplaySerif(size: 24)),
+        actions: [
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              IconButton(
+                tooltip: 'Notifications & Reminders',
+                icon: const Icon(Icons.notifications_outlined),
+                onPressed: () => _showNotificationsSheet(context, store),
+              ),
+              if (store.unreadNotificationCount > 0)
+                Positioned(
+                  right: 10,
+                  top: 10,
+                  child: Container(
+                    width: 9,
+                    height: 9,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFB3261E),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(18, 6, 18, 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Shobe.claws', style: ShobeClawsApp.brandTitleStyle(size: 30)),
-                    const Text(
-                      'NAILS  •  GEL  •  NAIL ART  •  BIAB',
-                      style: TextStyle(fontSize: 10, letterSpacing: 1.5, color: Colors.grey),
-                    ),
-                  ],
-                ),
-                Stack(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.notifications_outlined,
-                          color: ShobeClawsApp.darkOlive, size: 28),
-                      onPressed: () => _openNotifications(context),
-                    ),
-                    if (unreadCount > 0)
-                      Positioned(
-                        right: 8,
-                        top: 8,
-                        child: CircleAvatar(
-                          radius: 8,
-                          backgroundColor: Colors.redAccent,
-                          child: Text('$unreadCount',
-                              style: const TextStyle(color: Colors.white, fontSize: 10)),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
+            Text(
+              'Hello, ${store.clientName.split(' ').first} ✨',
+              style: TextStyle(
+                color: kCharcoal.withValues(alpha: 0.72),
+                fontSize: 14,
+              ),
             ),
             const SizedBox(height: 12),
-
-            if (todayConfirmed.isNotEmpty)
+            if (reminders.isNotEmpty) ...[
               Container(
-                margin: const EdgeInsets.only(bottom: 14),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: ShobeClawsApp.sageGreen,
-                  borderRadius: BorderRadius.circular(14),
+                  color: kSoftYellow,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: kSageOlive.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.alarm_on, color: Colors.white),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Appointment Today: ${todayConfirmed.first.serviceName} at ${todayConfirmed.first.time}!',
-                        style: const TextStyle(
-                            color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: kSageOlive,
+                        borderRadius: BorderRadius.circular(12),
                       ),
+                      child: const Icon(
+                        Icons.event_available_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Upcoming Appointment Reminder',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${reminders.first.service.name} • ${formatShortDate(reminders.first.date)} at ${reminders.first.timeSlot}',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: onViewSchedule,
+                      child: const Text('View'),
                     ),
                   ],
                 ),
               ),
-
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: ShobeClawsApp.softYellowCard,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
+              const SizedBox(height: 16),
+            ],
+            ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: SizedBox(
+                height: 195,
+                width: double.infinity,
+                child: SalonImage(
+                  assetPath: kHeroAsset,
+                  fit: BoxFit.cover,
+                  overlay: Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomLeft,
+                        end: Alignment.topRight,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.72),
+                          Colors.black.withValues(alpha: 0.15),
+                        ],
+                      ),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        const Text('Good day,', style: TextStyle(fontSize: 14)),
-                        Text(
-                          '${client.name.split(' ').first}!',
-                          style: ShobeClawsApp.brandTitleStyle(size: 28),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text('Pretty nails. Happier you.',
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: kDustyPink,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Text(
+                            'Bespoke Nail Studio',
                             style: TextStyle(
-                                fontFamily: 'Georgia',
-                                fontStyle: FontStyle.italic,
-                                fontSize: 13,
-                                color: Colors.black54)),
-                      ],
-                    ),
-                  ),
-                  ClipOval(
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        buildNailImage('assets/images/splash_nails.jpg', width: 80, height: 80),
-                        Container(width: 80, height: 80, color: Colors.black.withOpacity(0.35)),
-                        const Text(
-                          'TREAT\nYOUR\nNails',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              fontFamily: 'Georgia',
-                              fontWeight: FontWeight.bold,
                               fontSize: 11,
-                              color: Colors.white),
+                              fontWeight: FontWeight.w700,
+                              color: kCharcoal,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Sculpted Claws,\nHealthy Natural Nails.',
+                          style: kDisplaySerif(
+                            size: 22,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        ElevatedButton(
+                          onPressed: onExploreServices,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: kCreamBg,
+                            foregroundColor: kCharcoal,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                          ),
+                          child: const Text('Book an Appointment'),
                         ),
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
-            const SizedBox(height: 16),
-
-            ElevatedButton.icon(
-              onPressed: () => onNavigateTab(2),
-              icon: const Icon(Icons.calendar_month),
-              label: const Text('Book an Appointment'),
-            ),
-            const SizedBox(height: 20),
-
+            const SizedBox(height: 22),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Signature Nail Services',
-                    style: ShobeClawsApp.sectionSerifStyle(size: 17)),
+                Text('Signature Services', style: kDisplaySerif(size: 19)),
                 TextButton(
-                  onPressed: () => onNavigateTab(2),
+                  onPressed: onExploreServices,
                   child: const Text('See All'),
                 ),
               ],
             ),
+            const SizedBox(height: 8),
             SizedBox(
-              height: 142,
+              height: 215,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: store.services.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                separatorBuilder: (_, __) => const SizedBox(width: 14),
                 itemBuilder: (context, idx) {
-                  final service = store.services[idx];
+                  final svc = store.services[idx];
                   return GestureDetector(
                     onTap: () {
-                      Navigator.push(
-                        context,
+                      Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => ClientServiceDetailsScreen(
-                            store: store,
-                            client: client,
-                            service: service,
-                          ),
+                          builder: (_) => ServiceDetailScreen(service: svc),
                         ),
                       );
                     },
                     child: Container(
-                      width: 122,
-                      padding: const EdgeInsets.all(8),
+                      width: 185,
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: ShobeClawsApp.sageGreen.withOpacity(0.3)),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: kSageOlive.withValues(alpha: 0.16),
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: buildNailImage(service.imagePath,
-                                width: double.infinity, height: 74),
+                          SalonImage(
+                            assetPath: svc.imageAsset,
+                            height: 115,
+                            width: 185,
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(18),
+                            ),
                           ),
-                          const SizedBox(height: 6),
-                          Text(service.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontFamily: 'Georgia',
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12)),
-                          Text(service.longevityBadge,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 10,
-                                  color: ShobeClawsApp.darkOlive,
-                                  fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: ShobeClawsApp.dustyPink.withOpacity(0.28),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: ShobeClawsApp.dustyPink),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.auto_awesome,
-                          color: ShobeClawsApp.darkOlive, size: 20),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Nail Aftercare & Longevity Tips',
-                        style: ShobeClawsApp.sectionSerifStyle(size: 15),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    '💧 Avoid prolonged soaking in hot water during the first 24 hours so gel cures completely.\n'
-                    '🌿 Apply cuticle oil daily to prevent lifting and keep nails hydrated.\n'
-                    '🧤 Wear gloves when washing dishes or using harsh cleaning chemicals.\n'
-                    '✨ Never peel off gel polish—book a gentle Soak-Off Removal every 3–4 weeks!',
-                    style: TextStyle(fontSize: 12, height: 1.45),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ============================================================================
-// CLIENT SCREEN 2: SERVICES CATALOG
-// ============================================================================
-
-class ClientServicesScreen extends StatefulWidget {
-  final StudioDataStore store;
-  final ClientAccount client;
-
-  const ClientServicesScreen({
-    super.key,
-    required this.store,
-    required this.client,
-  });
-
-  @override
-  State<ClientServicesScreen> createState() => _ClientServicesScreenState();
-}
-
-class _ClientServicesScreenState extends State<ClientServicesScreen> {
-  String _searchQuery = '';
-  String _selectedCategory = 'All';
-
-  @override
-  Widget build(BuildContext context) {
-    final filtered = widget.store.services.where((s) {
-      final matchesText = s.name.toLowerCase().contains(_searchQuery.toLowerCase());
-      final matchesCat = _selectedCategory == 'All' || s.category == _selectedCategory;
-      return matchesText && matchesCat;
-    }).toList();
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Nail Services & Pricing')),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            TextField(
-              onChanged: (v) => setState(() => _searchQuery = v),
-              decoration: const InputDecoration(
-                hintText: 'Search BIAB, Gel Extension, Nail Art...',
-                prefixIcon: Icon(Icons.search),
-              ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 36,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: ['All', 'BIAB', 'Gel', 'Extensions', 'Art'].map((cat) {
-                  final selected = _selectedCategory == cat;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(cat),
-                      selected: selected,
-                      selectedColor: ShobeClawsApp.sageGreen,
-                      labelStyle: TextStyle(
-                          color: selected ? Colors.white : ShobeClawsApp.darkOlive,
-                          fontWeight: FontWeight.w600),
-                      onSelected: (_) => setState(() => _selectedCategory = cat),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Expanded(
-              child: ListView.separated(
-                itemCount: filtered.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 14),
-                itemBuilder: (context, idx) {
-                  final service = filtered[idx];
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ClientServiceDetailsScreen(
-                            store: widget.store,
-                            client: widget.client,
-                            service: service,
-                          ),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: ShobeClawsApp.softYellowCard,
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: Row(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
-                            child: buildNailImage(service.imagePath, width: 78, height: 78),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
+                          Padding(
+                            padding: const EdgeInsets.all(11),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: ShobeClawsApp.sageGreen,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    service.longevityBadge,
-                                    style: const TextStyle(
-                                        fontSize: 10,
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold),
+                                Text(
+                                  svc.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13.5,
                                   ),
                                 ),
                                 const SizedBox(height: 4),
-                                Text(service.name,
-                                    style: const TextStyle(
-                                        fontFamily: 'Georgia',
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 16)),
-                                Text('${service.duration} • ₱${service.basePrice.toInt()}',
-                                    style: const TextStyle(fontSize: 13)),
+                                Text(
+                                  '${formatPeso(svc.basePrice)} • ${svc.duration}',
+                                  style: const TextStyle(
+                                    color: kSageOlive,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  svc.longevity,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: kCharcoal.withValues(alpha: 0.65),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
-                          const Icon(Icons.arrow_forward_ios, size: 16),
                         ],
                       ),
                     ),
                   );
                 },
+              ),
+            ),
+            const SizedBox(height: 22),
+            Text('Nail Aftercare & Longevity', style: kDisplaySerif(size: 19)),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: kDustyPink.withValues(alpha: 0.5)),
+              ),
+              child: const Column(
+                children: [
+                  _AftercareBullet(
+                    icon: Icons.water_drop_outlined,
+                    title: 'Hydrate Cuticles Daily',
+                    subtitle:
+                        'Apply jojoba cuticle oil morning & night to prevent lifting and keep BIAB flexible.',
+                  ),
+                  Divider(height: 18),
+                  _AftercareBullet(
+                    icon: Icons.cleaning_services_outlined,
+                    title: 'Protect Against Harsh Chemicals',
+                    subtitle:
+                        'Wear gloves during chores and avoid prolonged hot water soaking in the first 24 hours.',
+                  ),
+                  Divider(height: 18),
+                  _AftercareBullet(
+                    icon: Icons.event_repeat_rounded,
+                    title: '3–4 Week Maintenance Cycle',
+                    subtitle:
+                        'Book a structured infill or gentle soak-off on time—never peel off gel extensions.',
+                  ),
+                ],
               ),
             ),
           ],
@@ -1895,453 +2244,745 @@ class _ClientServicesScreenState extends State<ClientServicesScreen> {
   }
 }
 
-// ============================================================================
-// CLIENT SCREEN 3: SERVICE DETAILS
-// ============================================================================
+class _AftercareBullet extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
 
-class ClientServiceDetailsScreen extends StatefulWidget {
-  final StudioDataStore store;
-  final ClientAccount client;
-  final NailService service;
-
-  const ClientServiceDetailsScreen({
-    super.key,
-    required this.store,
-    required this.client,
-    required this.service,
+  const _AftercareBullet({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
   });
 
   @override
-  State<ClientServiceDetailsScreen> createState() =>
-      _ClientServiceDetailsScreenState();
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CircleAvatar(
+          radius: 17,
+          backgroundColor: kSoftYellow,
+          child: Icon(icon, size: 18, color: kSageOlive),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: kCharcoal.withValues(alpha: 0.75),
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
-class _ClientServiceDetailsScreenState extends State<ClientServiceDetailsScreen> {
-  late String _selectedShape;
-  String _selectedLength = 'Short';
-  bool _addRemoval = false;
-  bool _addNailArt = false;
-  bool _addFrenchTip = false;
+class ServicesCatalogScreen extends StatefulWidget {
+  const ServicesCatalogScreen({super.key});
 
   @override
-  void initState() {
-    super.initState();
-    _selectedShape = widget.client.preferredShape;
-  }
+  State<ServicesCatalogScreen> createState() => _ServicesCatalogScreenState();
+}
 
-  double get _totalPrice {
-    double total = widget.service.basePrice;
-    if (_selectedLength == 'Medium (+₱100)') total += 100;
-    if (_selectedLength == 'Long (+₱200)') total += 200;
-    if (_addRemoval) total += 150;
-    if (_addNailArt) total += 200;
-    if (_addFrenchTip) total += 100;
-    return total;
-  }
-
-  List<String> get _selectedAddOns {
-    final list = <String>[];
-    if (_addRemoval) list.add('Soak-Off Removal (+₱150)');
-    if (_addNailArt) list.add('Nail Art (+₱200)');
-    if (_addFrenchTip) list.add('French Tip (+₱100)');
-    return list;
-  }
+class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
+  String _selectedCategory = 'All';
+  String _searchQuery = '';
 
   @override
   Widget build(BuildContext context) {
+    final store = StudioScope.of(context);
+    final categories = [
+      'All',
+      'BIAB',
+      'Gel',
+      'Extensions',
+      'Nail Art',
+      'Care & Removal',
+    ];
+
+    final filtered = store.services.where((s) {
+      final matchesCat =
+          _selectedCategory == 'All' || s.category == _selectedCategory;
+      final matchesQuery =
+          s.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+              s.description.toLowerCase().contains(_searchQuery.toLowerCase());
+      return matchesCat && matchesQuery;
+    }).toList();
+
     return Scaffold(
-      appBar: AppBar(title: Text(widget.service.name)),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: buildNailImage(widget.service.imagePath,
-                  width: double.infinity, height: 175),
-            ),
-            const SizedBox(height: 14),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(widget.service.name,
-                    style: ShobeClawsApp.sectionSerifStyle(size: 22)),
-                Text('₱${widget.service.basePrice.toInt()}',
-                    style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: ShobeClawsApp.darkOlive)),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '✨ ${widget.service.longevityBadge}  •  ⏱ ${widget.service.duration}',
-              style: const TextStyle(
-                  fontWeight: FontWeight.w600, color: ShobeClawsApp.darkOlive),
-            ),
-            const SizedBox(height: 8),
-            Text(widget.service.description,
-                style: const TextStyle(height: 1.4, color: Colors.black87)),
-            const SizedBox(height: 14),
-
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: ShobeClawsApp.softYellowCard,
-                borderRadius: BorderRadius.circular(14),
+      appBar: AppBar(title: const Text('Nail Services Menu')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: TextField(
+              onChanged: (v) => setState(() => _searchQuery = v),
+              decoration: const InputDecoration(
+                hintText: 'Search BIAB, Gel-X, French, Removal...',
+                prefixIcon: Icon(Icons.search_rounded),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('💅 Nail Care & Maintenance Guide:',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  const SizedBox(height: 6),
-                  ...widget.service.aftercareTips.map(
-                    (tip) => Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text('• $tip', style: const TextStyle(fontSize: 12)),
-                    ),
+            ),
+          ),
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              itemCount: categories.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (_, idx) {
+                final cat = categories[idx];
+                final isSelected = _selectedCategory == cat;
+                return ChoiceChip(
+                  label: Text(cat),
+                  selected: isSelected,
+                  selectedColor: kSageOlive,
+                  labelStyle: TextStyle(
+                    color: isSelected ? Colors.white : kCharcoal,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            const Text('Preferred Nail Shape',
-                style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              children: ['Almond', 'Coffin', 'Square', 'Round', 'Stiletto'].map((s) {
-                final sel = _selectedShape == s;
-                return ChoiceChip(
-                  label: Text(s),
-                  selected: sel,
-                  selectedColor: ShobeClawsApp.sageGreen,
-                  labelStyle:
-                      TextStyle(color: sel ? Colors.white : ShobeClawsApp.darkOlive),
-                  onSelected: (_) => setState(() => _selectedShape = s),
+                  onSelected: (_) => setState(() => _selectedCategory = cat),
                 );
-              }).toList(),
+              },
             ),
-            const SizedBox(height: 14),
-
-            const Text('Nail Length Tier',
-                style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              children: ['Short', 'Medium (+₱100)', 'Long (+₱200)'].map((len) {
-                final sel = _selectedLength == len;
-                return ChoiceChip(
-                  label: Text(len),
-                  selected: sel,
-                  selectedColor: ShobeClawsApp.sageGreen,
-                  labelStyle:
-                      TextStyle(color: sel ? Colors.white : ShobeClawsApp.darkOlive),
-                  onSelected: (_) => setState(() => _selectedLength = len),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 14),
-
-            const Text('Prep & Add-ons',
-                style: TextStyle(fontWeight: FontWeight.bold)),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              activeColor: ShobeClawsApp.sageGreen,
-              title: const Text('Soak-Off / Old Gel Removal (+₱150)'),
-              value: _addRemoval,
-              onChanged: (v) => setState(() => _addRemoval = v ?? false),
-            ),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              activeColor: ShobeClawsApp.sageGreen,
-              title: const Text('Custom Nail Art (+₱200)'),
-              value: _addNailArt,
-              onChanged: (v) => setState(() => _addNailArt = v ?? false),
-            ),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              activeColor: ShobeClawsApp.sageGreen,
-              title: const Text('Classic French Tip (+₱100)'),
-              value: _addFrenchTip,
-              onChanged: (v) => setState(() => _addFrenchTip = v ?? false),
-            ),
-            const SizedBox(height: 14),
-
-            ElevatedButton(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ClientAppointmentFormScreen(
-                      store: widget.store,
-                      client: widget.client,
-                      serviceName: widget.service.name,
-                      nailShape: _selectedShape,
-                      nailLength: _selectedLength,
-                      selectedAddOns: _selectedAddOns,
-                      totalPrice: _totalPrice,
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              itemCount: filtered.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 14),
+              itemBuilder: (context, idx) {
+                final svc = filtered[idx];
+                return InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ServiceDetailScreen(service: svc),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: kSageOlive.withValues(alpha: 0.18),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        SalonImage(
+                          assetPath: svc.imageAsset,
+                          width: 112,
+                          height: 126,
+                          borderRadius: const BorderRadius.horizontal(
+                            left: Radius.circular(18),
+                          ),
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: kSoftYellow,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        svc.longevity,
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: kSageOlive,
+                                        ),
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Text(
+                                      formatPeso(svc.basePrice),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 15,
+                                        color: kSageOlive,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  svc.name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  svc.description,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: kCharcoal.withValues(alpha: 0.72),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 );
               },
-              child: Text('Choose Nail Tech Available Date • ₱${_totalPrice.toInt()}'),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ============================================================================
-// CLIENT SCREEN 4: APPOINTMENT FORM
-// ============================================================================
-
-class ClientAppointmentFormScreen extends StatefulWidget {
-  final StudioDataStore store;
-  final ClientAccount client;
-  final String serviceName;
-  final String nailShape;
-  final String nailLength;
-  final List<String> selectedAddOns;
-  final double totalPrice;
-
-  const ClientAppointmentFormScreen({
-    super.key,
-    required this.store,
-    required this.client,
-    required this.serviceName,
-    required this.nailShape,
-    required this.nailLength,
-    required this.selectedAddOns,
-    required this.totalPrice,
-  });
+class ServiceDetailScreen extends StatefulWidget {
+  final NailService service;
+  const ServiceDetailScreen({super.key, required this.service});
 
   @override
-  State<ClientAppointmentFormScreen> createState() =>
-      _ClientAppointmentFormScreenState();
+  State<ServiceDetailScreen> createState() => _ServiceDetailScreenState();
 }
 
-class _ClientAppointmentFormScreenState extends State<ClientAppointmentFormScreen> {
-  final _notesController = TextEditingController();
-  String? _selectedDate;
-  String? _selectedSlot;
-  bool _agreedPolicy = false;
-  String? _errorMsg;
+class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
+  String _selectedShape = 'Almond';
+  int _selectedLengthIdx = 0;
+  final Set<String> _selectedAddOnIds = {};
 
-  @override
-  void initState() {
-    super.initState();
-    for (final entry in widget.store.techCalendarSlots.entries) {
-      if (entry.value.isNotEmpty) {
-        _selectedDate = entry.key;
-        break;
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _notesController.dispose();
-    super.dispose();
-  }
-
-  void _submitBooking() {
-    if (_selectedDate == null || _selectedSlot == null) {
-      setState(() => _errorMsg = 'Please select an available date and time slot.');
-      return;
-    }
-    if (!_agreedPolicy) {
-      setState(() => _errorMsg =
-          'Please confirm the ₱200 downpayment and cancellation fee policy.');
-      return;
-    }
-
-    final apt = Appointment(
-      id: 'APT-${DateTime.now().millisecondsSinceEpoch.toString().substring(9)}',
-      clientEmail: widget.client.email,
-      clientName: widget.client.name,
-      serviceName: widget.serviceName,
-      nailShape: widget.nailShape,
-      nailLength: widget.nailLength,
-      date: _selectedDate!,
-      monthKey: StudioDataStore.monthKeyFromIso(_selectedDate!),
-      time: _selectedSlot!,
-      addOns: widget.selectedAddOns,
-      totalPrice: widget.totalPrice,
-      downpaymentPaid: 200,
-      notes: _notesController.text.trim(),
-      status: 'Pending Tech Approval',
-    );
-
-    widget.store.addAppointment(apt);
-
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => ClientBookingConfirmationScreen(appointment: apt)),
-    );
-  }
+  final List<LengthTier> _lengthTiers = const [
+    LengthTier(label: 'Short (Base)', extra: 0),
+    LengthTier(label: 'Medium (+₱100)', extra: 100),
+    LengthTier(label: 'Long (+₱200)', extra: 200),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final openDates = widget.store.techCalendarSlots.entries
-        .where((e) => e.value.isNotEmpty)
-        .map((e) => e.key)
-        .toList()
-      ..sort();
+    final store = StudioScope.of(context);
+    final shapes = ['Almond', 'Coffin', 'Squoval', 'Stiletto', 'Round'];
 
-    final slots = _selectedDate != null
-        ? (widget.store.techCalendarSlots[_selectedDate!] ?? [])
-        : <String>[];
+    final lengthExtra = _lengthTiers[_selectedLengthIdx].extra;
+    final selectedAddOns = store.availableAddOns
+        .where((a) => _selectedAddOnIds.contains(a.id))
+        .toList();
+    final addOnsTotal =
+        selectedAddOns.fold<int>(0, (sum, item) => sum + item.price);
+    final totalPrice = widget.service.basePrice + lengthExtra + addOnsTotal;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Select Available Date & Time')),
+      appBar: AppBar(title: Text(widget.service.category)),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(18, 4, 18, 100),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
+            SalonImage(
+              assetPath: widget.service.imageAsset,
+              height: 210,
               width: double.infinity,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.service.name,
+                    style: kDisplaySerif(size: 23),
+                  ),
+                ),
+                Text(
+                  formatPeso(widget.service.basePrice),
+                  style: kDisplaySerif(size: 22, color: kSageOlive),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${widget.service.duration} • ${widget.service.longevity}',
+              style: const TextStyle(
+                color: kSageOlive,
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              widget.service.description,
+              style: TextStyle(
+                fontSize: 13.5,
+                height: 1.45,
+                color: kCharcoal.withValues(alpha: 0.8),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: ShobeClawsApp.softYellowCard,
+                color: kSoftYellow,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Text('${widget.serviceName} (${widget.nailShape} • ${widget.nailLength})',
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                  Text(
-                    'Total: ₱${widget.totalPrice.toInt()}  |  Required Downpayment: ₱200',
-                    style: const TextStyle(fontSize: 13, color: ShobeClawsApp.darkOlive),
+                  const Icon(Icons.auto_awesome, color: kSageOlive, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Aftercare Tip: ${widget.service.aftercareTip}',
+                      style: const TextStyle(fontSize: 12.5, height: 1.35),
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 18),
-
-            const Text('1. Nail Tech Available Dates',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-            const SizedBox(height: 4),
-            const Text('Only open dates set by Nail Tech are shown below:',
-                style: TextStyle(fontSize: 12, color: Colors.black54)),
-            const SizedBox(height: 10),
-
-            openDates.isEmpty
-                ? const Text('No open dates available right now.',
-                    style: TextStyle(color: Colors.red))
-                : Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: openDates.map((d) {
-                      final sel = _selectedDate == d;
-                      return ChoiceChip(
-                        label: Text(d),
-                        selected: sel,
-                        selectedColor: ShobeClawsApp.sageGreen,
-                        labelStyle: TextStyle(
-                            color: sel ? Colors.white : ShobeClawsApp.darkOlive,
-                            fontWeight: FontWeight.bold),
-                        onSelected: (_) => setState(() {
-                          _selectedDate = d;
-                          _selectedSlot = null;
-                          _errorMsg = null;
-                        }),
-                      );
-                    }).toList(),
-                  ),
-            const SizedBox(height: 18),
-
-            const Text('2. Available Time Slots',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            const SizedBox(height: 20),
+            const Text(
+              'Choose Nail Shape',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
             const SizedBox(height: 8),
             Wrap(
-              spacing: 10,
-              children: slots.map((s) {
-                final sel = _selectedSlot == s;
+              spacing: 8,
+              runSpacing: 8,
+              children: shapes.map((shape) {
+                final selected = _selectedShape == shape;
                 return ChoiceChip(
-                  label: Text(s),
-                  selected: sel,
-                  selectedColor: ShobeClawsApp.sageGreen,
-                  labelStyle: TextStyle(
-                      color: sel ? Colors.white : ShobeClawsApp.darkOlive,
-                      fontWeight: FontWeight.w600),
-                  onSelected: (_) => setState(() {
-                    _selectedSlot = s;
-                    _errorMsg = null;
-                  }),
+                  label: Text(shape),
+                  selected: selected,
+                  selectedColor: kDustyPink,
+                  onSelected: (_) => setState(() => _selectedShape = shape),
                 );
               }).toList(),
             ),
             const SizedBox(height: 18),
-
-            const Text('3. Design Inspo / Notes (Optional)',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _notesController,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                  hintText: 'Preferred color, nail peg, or special request...'),
+            const Text(
+              'Choose Length Tier',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: List.generate(_lengthTiers.length, (idx) {
+                final tier = _lengthTiers[idx];
+                return ChoiceChip(
+                  label: Text(tier.label),
+                  selected: _selectedLengthIdx == idx,
+                  selectedColor: kSageOlive,
+                  labelStyle: TextStyle(
+                    color: _selectedLengthIdx == idx ? Colors.white : kCharcoal,
+                  ),
+                  onSelected: (_) => setState(() => _selectedLengthIdx = idx),
+                );
+              }),
             ),
             const SizedBox(height: 18),
+            const Text(
+              'Optional Nail Art & Removal Add-Ons',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
+            const SizedBox(height: 8),
+            ...store.availableAddOns.map((addon) {
+              final checked = _selectedAddOnIds.contains(addon.id);
+              return CheckboxListTile(
+                value: checked,
+                activeColor: kSageOlive,
+                contentPadding: EdgeInsets.zero,
+                title: Text(addon.name, style: const TextStyle(fontSize: 14)),
+                secondary: Text(
+                  '+${formatPeso(addon.price)}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: kSageOlive,
+                  ),
+                ),
+                onChanged: (val) {
+                  setState(() {
+                    if (val == true) {
+                      _selectedAddOnIds.add(addon.id);
+                    } else {
+                      _selectedAddOnIds.remove(addon.id);
+                    }
+                  });
+                },
+              );
+            }),
+          ],
+        ),
+      ),
+      bottomSheet: Container(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 10,
+              offset: const Offset(0, -3),
+            ),
+          ],
+        ),
+        child: SafeArea(
+          child: Row(
+            children: [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Estimated Total',
+                    style: TextStyle(fontSize: 12, color: Colors.black54),
+                  ),
+                  Text(
+                    formatPeso(totalPrice),
+                    style: kDisplaySerif(size: 22, color: kSageOlive),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => BookingFormScreen(
+                          service: widget.service,
+                          nailShape: _selectedShape,
+                          nailLength: _lengthTiers[_selectedLengthIdx].label,
+                          addOns: selectedAddOns,
+                          totalPrice: totalPrice,
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Choose Nail Tech Available Date'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
+class BookingFormScreen extends StatefulWidget {
+  final NailService service;
+  final String nailShape;
+  final String nailLength;
+  final List<AddOnOption> addOns;
+  final int totalPrice;
+
+  const BookingFormScreen({
+    super.key,
+    required this.service,
+    required this.nailShape,
+    required this.nailLength,
+    required this.addOns,
+    required this.totalPrice,
+  });
+
+  @override
+  State<BookingFormScreen> createState() => _BookingFormScreenState();
+}
+
+class _BookingFormScreenState extends State<BookingFormScreen> {
+  DateTime? _selectedDate;
+  String? _selectedSlot;
+  final _notesCtrl = TextEditingController();
+  bool _agreedToDownpaymentPolicy = false;
+
+  @override
+  void dispose() {
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StudioScope.of(context);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    if (_selectedDate == null || !store.isDateAvailable(_selectedDate!)) {
+      for (int i = 0; i < 30; i++) {
+        final candidate = today.add(Duration(days: i));
+        if (store.isDateAvailable(candidate) &&
+            store.getAvailableSlotsForDate(candidate).isNotEmpty) {
+          _selectedDate = candidate;
+          break;
+        }
+      }
+    }
+
+    final availableSlots = _selectedDate != null
+        ? store.getAvailableSlotsForDate(_selectedDate!)
+        : <String>[];
+
+    if (_selectedSlot != null && !availableSlots.contains(_selectedSlot)) {
+      _selectedSlot = null;
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Schedule Appointment')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: ShobeClawsApp.dustyPink.withOpacity(0.28),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: ShobeClawsApp.dustyPink),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: kSageOlive.withValues(alpha: 0.25)),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  const Text('📌 Downpayment & Cancellation Fee Policy',
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold, color: ShobeClawsApp.darkOlive)),
-                  const SizedBox(height: 6),
-                  const Text(
-                    '• Downpayment Required: Pay ₱200 via GCash (0917-555-8899 / Shobe.claws) to reserve your slot.\n'
-                    '• Cancellation Fee: If you cancel after reserving your slot, the ₱200 downpayment is non-refundable and serves as the cancellation fee.',
-                    style: TextStyle(fontSize: 12, height: 1.4),
+                  SalonImage(
+                    assetPath: widget.service.imageAsset,
+                    width: 62,
+                    height: 62,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    activeColor: ShobeClawsApp.sageGreen,
-                    title: const Text(
-                      'I have sent the ₱200 downpayment and agree to the cancellation fee.',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.service.name,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${widget.nailShape} • ${widget.nailLength}',
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Total: ${formatPeso(widget.totalPrice)}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: kSageOlive,
+                          ),
+                        ),
+                      ],
                     ),
-                    value: _agreedPolicy,
-                    onChanged: (v) => setState(() {
-                      _agreedPolicy = v ?? false;
-                      _errorMsg = null;
-                    }),
                   ),
                 ],
               ),
             ),
-
-            if (_errorMsg != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Text(_errorMsg!,
-                    style: const TextStyle(
-                        color: Colors.red, fontWeight: FontWeight.bold, fontSize: 13)),
+            const SizedBox(height: 18),
+            const Text(
+              '1. Select Nail Tech Available Date',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Only dates opened by your Nail Technician are selectable below.',
+              style: TextStyle(
+                fontSize: 12,
+                color: kCharcoal.withValues(alpha: 0.7),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: kSageOlive.withValues(alpha: 0.2)),
+              ),
+              child: _selectedDate == null
+                  ? const Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text(
+                        'No open dates configured by Nail Tech yet. Please check back soon!',
+                      ),
+                    )
+                  : CalendarDatePicker(
+                      initialDate: _selectedDate!,
+                      firstDate: today,
+                      lastDate: today.add(const Duration(days: 60)),
+                      selectableDayPredicate: (day) =>
+                          store.isDateAvailable(day) &&
+                          store.getAvailableSlotsForDate(day).isNotEmpty,
+                      onDateChanged: (newDate) {
+                        setState(() {
+                          _selectedDate = newDate;
+                          _selectedSlot = null;
+                        });
+                      },
+                    ),
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              '2. Available Time Slots',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
+            const SizedBox(height: 10),
+            if (availableSlots.isEmpty)
+              const Text('No open time slots remaining for this date.')
+            else
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: availableSlots.map((slot) {
+                  final isSelected = _selectedSlot == slot;
+                  return ChoiceChip(
+                    label: Text(slot),
+                    selected: isSelected,
+                    selectedColor: kSageOlive,
+                    labelStyle: TextStyle(
+                      color: isSelected ? Colors.white : kCharcoal,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    onSelected: (_) => setState(() => _selectedSlot = slot),
+                  );
+                }).toList(),
               ),
             const SizedBox(height: 18),
+            const Text(
+              '3. Design Notes / Inspo Details',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _notesCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                hintText: 'E.g., Milky white base, gold foil accent...',
+              ),
+            ),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: kSoftYellow,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: kDustyPink),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.policy_outlined, color: kCharcoal, size: 20),
+                      SizedBox(width: 8),
+                      Text(
+                        'Downpayment & Cancellation Policy',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    '• A ₱200 downpayment is required to reserve your slot (deducted from your total bill).\n'
+                    '• If you cancel your appointment, the ₱200 downpayment serves as a non-refundable cancellation fee.',
+                    style: TextStyle(fontSize: 12, height: 1.4),
+                  ),
+                  const SizedBox(height: 8),
+                  CheckboxListTile(
+                    value: _agreedToDownpaymentPolicy,
+                    activeColor: kSageOlive,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text(
+                      'I agree to the ₱200 downpayment & cancellation fee policy.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onChanged: (v) =>
+                        setState(() => _agreedToDownpaymentPolicy = v ?? false),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () {
+                  if (_selectedDate == null || _selectedSlot == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content:
+                            Text('Please select an available date & time slot.'),
+                      ),
+                    );
+                    return;
+                  }
+                  if (!_agreedToDownpaymentPolicy) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Please acknowledge the ₱200 downpayment & cancellation policy.',
+                        ),
+                      ),
+                    );
+                    return;
+                  }
 
-            ElevatedButton.icon(
-              onPressed: _submitBooking,
-              icon: const Icon(Icons.send),
-              label: const Text('Submit Appointment Request'),
+                  final apt = store.createBooking(
+                    service: widget.service,
+                    nailShape: widget.nailShape,
+                    nailLength: widget.nailLength,
+                    addOns: widget.addOns,
+                    totalPrice: widget.totalPrice,
+                    date: _selectedDate!,
+                    timeSlot: _selectedSlot!,
+                    notes: _notesCtrl.text,
+                  );
+
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(
+                      builder: (_) => BookingConfirmationScreen(appointment: apt),
+                    ),
+                  );
+                },
+                child: const Text('Submit Appointment Request'),
+              ),
             ),
           ],
         ),
@@ -2350,63 +2991,111 @@ class _ClientAppointmentFormScreenState extends State<ClientAppointmentFormScree
   }
 }
 
-// ============================================================================
-// CLIENT SCREEN 5: BOOKING CONFIRMATION
-// ============================================================================
-
-class ClientBookingConfirmationScreen extends StatelessWidget {
+class BookingConfirmationScreen extends StatelessWidget {
   final Appointment appointment;
-  const ClientBookingConfirmationScreen({super.key, required this.appointment});
+  const BookingConfirmationScreen({super.key, required this.appointment});
 
   @override
   Widget build(BuildContext context) {
-    final balance = appointment.totalPrice - appointment.downpaymentPaid;
+    final balanceDue = appointment.totalPrice - appointment.downpaymentAmount;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Booking Submitted')),
+      appBar: AppBar(
+        title: const Text('Booking Submitted'),
+        automaticallyImplyLeading: false,
+      ),
       body: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(22),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.check_circle_outline,
-                size: 84, color: ShobeClawsApp.sageGreen),
-            const SizedBox(height: 14),
-            Text('Booking Request Sent!',
-                style: ShobeClawsApp.brandTitleStyle(size: 26)),
-            const SizedBox(height: 6),
-            const Text(
-              'Awaiting Nail Tech confirmation. You will receive a notification once approved.',
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: const BoxDecoration(
+                color: kSoftYellow,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.check_circle_rounded,
+                color: kSageOlive,
+                size: 56,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Request Sent to Nail Tech!',
+              style: kDisplaySerif(size: 24),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 8),
+            Text(
+              'Reference ID: ${appointment.id}',
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: kSageOlive,
+              ),
+            ),
+            const SizedBox(height: 20),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: ShobeClawsApp.softYellowCard,
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: kSageOlive.withValues(alpha: 0.25)),
               ),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${appointment.serviceName} (${appointment.nailShape})',
-                      style: const TextStyle(
-                          fontFamily: 'Georgia',
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  Text('📅 ${appointment.date}  •  ⏰ ${appointment.time}'),
+                  _SummaryRow('Service', appointment.service.name),
+                  _SummaryRow(
+                    'Date & Time',
+                    '${formatShortDate(appointment.date)} • ${appointment.timeSlot}',
+                  ),
+                  _SummaryRow(
+                    'Style',
+                    '${appointment.nailShape} (${appointment.nailLength})',
+                  ),
                   const Divider(height: 20),
-                  Text('Total Service Price: ₱${appointment.totalPrice.toInt()}'),
-                  Text('Downpayment Paid: -₱${appointment.downpaymentPaid.toInt()}',
-                      style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
-                  Text('Balance at Studio: ₱${balance.toInt()}',
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  _SummaryRow(
+                    'Total Service Price',
+                    formatPeso(appointment.totalPrice),
+                  ),
+                  _SummaryRow(
+                    'Required Downpayment',
+                    formatPeso(appointment.downpaymentAmount),
+                  ),
+                  _SummaryRow(
+                    'Remaining Balance at Studio',
+                    formatPeso(balanceDue),
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(
+                      builder: (_) => const ClientShell(initialIndex: 2),
+                    ),
+                    (_) => false,
+                  );
+                },
+                child: const Text('Go to My Schedule'),
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(
+                    builder: (_) => const ClientShell(initialIndex: 0),
+                  ),
+                  (_) => false,
+                );
+              },
               child: const Text('Back to Home'),
             ),
           ],
@@ -2416,41 +3105,74 @@ class ClientBookingConfirmationScreen extends StatelessWidget {
   }
 }
 
-// ============================================================================
-// CLIENT SCREEN 6: MY SCHEDULE
-// ============================================================================
+class _SummaryRow extends StatelessWidget {
+  final String label;
+  final String value;
+  const _SummaryRow(this.label, this.value);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(color: Colors.black54)),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class ClientScheduleScreen extends StatelessWidget {
-  final StudioDataStore store;
-  final List<Appointment> appointments;
-  final VoidCallback onBookNew;
+  const ClientScheduleScreen({super.key});
 
-  const ClientScheduleScreen({
-    super.key,
-    required this.store,
-    required this.appointments,
-    required this.onBookNew,
-  });
-
-  void _showCancelDialog(BuildContext context, Appointment apt) {
+  void _confirmCancel(
+    BuildContext context,
+    StudioDataStore store,
+    Appointment apt,
+  ) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Cancel Appointment?'),
-        content: const Text(
-          '⚠️ Cancellation Fee Notice: Canceling a reserved slot forfeits your ₱200 downpayment as a cancellation fee. You can still undo or re-book anytime.',
+        content: Text(
+          'Cancelling ${apt.service.name} on ${formatShortDate(apt.date)} will forfeit your ₱200 downpayment as a cancellation fee.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Go Back'),
+            child: const Text('Keep Booking'),
           ),
-          TextButton(
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFB3261E),
+            ),
             onPressed: () {
-              store.cancelAppointment(apt.id);
               Navigator.pop(ctx);
+              final prev = store.cancelAppointment(apt.id);
+              if (prev != null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: const Text(
+                      'Appointment cancelled (₱200 downpayment applied).',
+                    ),
+                    action: SnackBarAction(
+                      label: 'Undo',
+                      onPressed: () => store.restoreAppointment(apt.id, prev),
+                    ),
+                  ),
+                );
+              }
             },
-            child: const Text('Cancel Booking', style: TextStyle(color: Colors.red)),
+            child: const Text('Yes, Cancel'),
           ),
         ],
       ),
@@ -2459,286 +3181,299 @@ class ClientScheduleScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('My Schedule')),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: appointments.isEmpty
-            ? Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.event_busy, size: 60, color: Colors.grey),
-                    const SizedBox(height: 12),
-                    const Text('No appointments scheduled yet.'),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: 200,
-                      child: ElevatedButton(
-                          onPressed: onBookNew, child: const Text('Book Now')),
-                    ),
-                  ],
-                ),
-              )
-            : ListView.separated(
-                itemCount: appointments.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 14),
-                itemBuilder: (context, idx) {
-                  final apt = appointments[idx];
-                  final isCanceled = apt.status == 'Canceled';
-                  final isConfirmed = apt.status == 'Confirmed';
+    final store = StudioScope.of(context);
+    final list = store.clientAppointments;
 
-                  return Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: ShobeClawsApp.sageGreen.withOpacity(0.4)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('${apt.serviceName} • ${apt.nailShape}',
-                                style: const TextStyle(
-                                    fontFamily: 'Georgia',
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold)),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: isConfirmed
-                                    ? Colors.green.withOpacity(0.15)
-                                    : (isCanceled
-                                        ? Colors.red.withOpacity(0.15)
-                                        : Colors.orange.withOpacity(0.18)),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                isCanceled ? 'Canceled (₱200 Fee)' : apt.status,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: isConfirmed
-                                      ? Colors.green.shade800
-                                      : (isCanceled
-                                          ? Colors.red.shade800
-                                          : Colors.orange.shade900),
-                                ),
-                              ),
+    return Scaffold(
+      appBar: AppBar(title: const Text('My Nail Schedule')),
+      body: list.isEmpty
+          ? const Center(child: Text('No bookings yet. Explore services!'))
+          : ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: list.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 14),
+              itemBuilder: (context, idx) {
+                final apt = list[idx];
+                final canCancel =
+                    apt.status == AppointmentStatus.pendingApproval ||
+                        apt.status == AppointmentStatus.confirmed;
+
+                return Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border:
+                        Border.all(color: kSageOlive.withValues(alpha: 0.2)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          _StatusBadge(status: apt.status),
+                          const Spacer(),
+                          Text(
+                            apt.id,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.black54,
                             ),
-                          ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        apt.service.name,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
                         ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${formatShortDate(apt.date)} • ${apt.timeSlot}',
+                        style: const TextStyle(
+                          color: kSageOlive,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${apt.nailShape} • ${apt.nailLength} • Total ${formatPeso(apt.totalPrice)}',
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                      if (apt.techResponseNote != null) ...[
                         const SizedBox(height: 8),
-                        Text('📅 ${apt.date}  •  ⏰ ${apt.time}'),
-                        Text('💅 Length: ${apt.nailLength}'),
-                        const Divider(height: 20),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('Total: ₱${apt.totalPrice.toInt()}',
-                                style: const TextStyle(fontWeight: FontWeight.bold)),
-                            if (!isCanceled)
-                              TextButton.icon(
-                                onPressed: () => _showCancelDialog(context, apt),
-                                icon: const Icon(Icons.cancel_outlined,
-                                    color: Colors.red, size: 18),
-                                label: const Text('Cancel',
-                                    style: TextStyle(color: Colors.red)),
-                              )
-                            else
-                              Row(
-                                children: [
-                                  TextButton(
-                                    onPressed: () =>
-                                        store.restoreCanceledAppointment(apt.id),
-                                    child: const Text('Undo Cancel'),
-                                  ),
-                                  TextButton(
-                                    onPressed: onBookNew,
-                                    child: const Text('Re-book'),
-                                  ),
-                                ],
-                              ),
-                          ],
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: kCreamBg,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            apt.techResponseNote!,
+                            style: const TextStyle(fontSize: 12),
+                          ),
                         ),
                       ],
-                    ),
-                  );
-                },
-              ),
+                      if (canCancel) ...[
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                _confirmCancel(context, store, apt),
+                            icon: const Icon(Icons.close_rounded, size: 16),
+                            label: const Text('Cancel Appointment'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFFB3261E),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+class _StatusBadge extends StatelessWidget {
+  final AppointmentStatus status;
+  const _StatusBadge({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    late String text;
+    late Color bg;
+    late Color fg;
+
+    switch (status) {
+      case AppointmentStatus.pendingApproval:
+        text = 'Pending Tech Approval';
+        bg = kSoftYellow;
+        fg = const Color(0xFF7A5900);
+      case AppointmentStatus.confirmed:
+        text = 'Confirmed';
+        bg = kSageOlive.withValues(alpha: 0.16);
+        fg = kSageOlive;
+      case AppointmentStatus.completed:
+        text = 'Completed';
+        bg = Colors.blueGrey.withValues(alpha: 0.14);
+        fg = Colors.blueGrey;
+      case AppointmentStatus.cancelled:
+        text = 'Cancelled';
+        bg = const Color(0xFFB3261E).withValues(alpha: 0.12);
+        fg = const Color(0xFFB3261E);
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: fg),
       ),
     );
   }
 }
 
-// ============================================================================
-// CLIENT SCREEN 7: PROFILE
-// ============================================================================
-
 class ClientProfileScreen extends StatefulWidget {
-  final StudioDataStore store;
-  final ClientAccount client;
-  final int totalBookings;
-
-  const ClientProfileScreen({
-    super.key,
-    required this.store,
-    required this.client,
-    required this.totalBookings,
-  });
+  const ClientProfileScreen({super.key});
 
   @override
   State<ClientProfileScreen> createState() => _ClientProfileScreenState();
 }
 
 class _ClientProfileScreenState extends State<ClientProfileScreen> {
-  late TextEditingController _nameController;
-  late TextEditingController _phoneController;
-  late TextEditingController _allergyController;
+  late TextEditingController _nameCtrl;
+  late TextEditingController _phoneCtrl;
+  late TextEditingController _allergyCtrl;
   late String _shape;
+  bool _initialized = false;
 
   @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController(text: widget.client.name);
-    _phoneController = TextEditingController(text: widget.client.phone);
-    _allergyController = TextEditingController(text: widget.client.allergies);
-    _shape = widget.client.preferredShape;
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      final store = StudioScope.of(context);
+      _nameCtrl = TextEditingController(text: store.clientName);
+      _phoneCtrl = TextEditingController(text: store.clientPhone);
+      _allergyCtrl = TextEditingController(text: store.allergyNotes);
+      _shape = store.preferredShape;
+      _initialized = true;
+    }
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _phoneController.dispose();
-    _allergyController.dispose();
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    _allergyCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('My Client Profile')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const CircleAvatar(
-                  radius: 34,
-                  backgroundColor: ShobeClawsApp.dustyPink,
-                  child: Icon(Icons.person, size: 36, color: Colors.white),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(widget.client.name,
-                          style: ShobeClawsApp.sectionSerifStyle(size: 19)),
-                      Text(widget.client.email,
-                          style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                      Text('Total Bookings: ${widget.totalBookings}',
-                          style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: ShobeClawsApp.darkOlive)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
+    final store = StudioScope.of(context);
 
+    return Scaffold(
+      appBar: AppBar(title: const Text('Client Profile')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: ShobeClawsApp.softYellowCard,
-                borderRadius: BorderRadius.circular(18),
+                gradient: const LinearGradient(
+                  colors: [kSageOlive, Color(0xFF5D6851)],
+                ),
+                borderRadius: BorderRadius.circular(20),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('✨ Claw Rewards Card (5th Visit = ₱150 Off)',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                  const SizedBox(height: 10),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: List.generate(5, (i) {
-                      final active = i < widget.client.loyaltyStamps;
+                    children: [
+                      Text(
+                        'Claw Rewards Card',
+                        style: kDisplaySerif(size: 19, color: Colors.white),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '${store.loyaltyStamps} / 8 Stamps',
+                        style: const TextStyle(
+                          color: kSoftYellow,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Complete 8 nail sessions to unlock ₱300 off bespoke nail art!',
+                    style: TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: List.generate(8, (idx) {
+                      final earned = idx < store.loyaltyStamps;
                       return CircleAvatar(
-                        radius: 18,
-                        backgroundColor:
-                            active ? ShobeClawsApp.sageGreen : Colors.white,
-                        child: Icon(active ? Icons.check : Icons.spa_outlined,
-                            color: active ? Colors.white : Colors.grey, size: 18),
+                        radius: 16,
+                        backgroundColor: earned ? kDustyPink : Colors.white24,
+                        child: Icon(
+                          earned ? Icons.spa_rounded : Icons.circle_outlined,
+                          size: 16,
+                          color: earned ? kCharcoal : Colors.white70,
+                        ),
                       );
                     }),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 18),
-
+            const SizedBox(height: 20),
             TextField(
-              controller: _nameController,
+              controller: _nameCtrl,
               decoration: const InputDecoration(labelText: 'Full Name'),
             ),
             const SizedBox(height: 12),
             TextField(
-              controller: _phoneController,
+              controller: _phoneCtrl,
               decoration: const InputDecoration(labelText: 'Mobile Number'),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: _shape,
-              decoration: const InputDecoration(labelText: 'Default Nail Shape'),
-              items: ['Almond', 'Coffin', 'Square', 'Round', 'Stiletto']
+              decoration:
+                  const InputDecoration(labelText: 'Preferred Nail Shape'),
+              items: ['Almond', 'Coffin', 'Squoval', 'Stiletto', 'Round']
                   .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                   .toList(),
               onChanged: (v) => setState(() => _shape = v ?? 'Almond'),
             ),
             const SizedBox(height: 12),
             TextField(
-              controller: _allergyController,
-              decoration: const InputDecoration(labelText: 'Allergies / Nail Notes'),
+              controller: _allergyCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Cuticle / Sensitivity Notes',
+              ),
             ),
             const SizedBox(height: 18),
-
             ElevatedButton(
               onPressed: () {
-                setState(() {
-                  widget.client.name = _nameController.text.trim();
-                  widget.client.phone = _phoneController.text.trim();
-                  widget.client.preferredShape = _shape;
-                  widget.client.allergies = _allergyController.text.trim();
-                });
+                store.updateClientProfile(
+                  name: _nameCtrl.text,
+                  phone: _phoneCtrl.text,
+                  preferredShape: _shape,
+                  allergyNotes: _allergyCtrl.text,
+                );
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Profile saved!')),
+                  const SnackBar(content: Text('Profile preferences saved!')),
                 );
               },
-              child: const Text('Save Changes'),
+              child: const Text('Save Preferences'),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 48),
-                foregroundColor: Colors.red,
-                side: const BorderSide(color: Colors.red),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
               onPressed: () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => AuthScreen(store: widget.store)),
+                store.signOut();
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const AuthScreen()),
+                  (_) => false,
                 );
               },
-              icon: const Icon(Icons.logout),
+              icon: const Icon(Icons.logout_rounded),
               label: const Text('Log Out'),
             ),
           ],
@@ -2748,57 +3483,45 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
   }
 }
 
-// ============================================================================
-// PART B: SECURE NAIL TECH STUDIO SHELL (Zero Client View Switcher!)
-// ============================================================================
-
-class NailTechMainShell extends StatefulWidget {
-  final StudioDataStore store;
-  final NailTechAccount tech;
-
-  const NailTechMainShell({
-    super.key,
-    required this.store,
-    required this.tech,
-  });
+class NailTechShell extends StatefulWidget {
+  const NailTechShell({super.key});
 
   @override
-  State<NailTechMainShell> createState() => _NailTechMainShellState();
+  State<NailTechShell> createState() => _NailTechShellState();
 }
 
-class _NailTechMainShellState extends State<NailTechMainShell> {
-  int _currentIndex = 0;
+class _NailTechShellState extends State<NailTechShell> {
+  int _index = 0;
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      NailTechBookingsScreen(store: widget.store, tech: widget.tech),
-      NailTechCalendarScreen(store: widget.store),
-      NailTechSalesExpensesScreen(store: widget.store),
+    final pages = const [
+      NailTechBookingsTab(),
+      NailTechCalendarTab(),
+      NailTechSalesExpensesTab(),
     ];
 
     return Scaffold(
-      body: pages[_currentIndex],
+      body: IndexedStack(index: _index, children: pages),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
+        selectedIndex: _index,
         backgroundColor: Colors.white,
-        indicatorColor: ShobeClawsApp.sageGreen.withOpacity(0.25),
-        onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
+        indicatorColor: kSageOlive.withValues(alpha: 0.25),
+        onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.assignment_outlined),
-            selectedIcon: Icon(Icons.assignment, color: ShobeClawsApp.darkOlive),
+            icon: Icon(Icons.fact_check_outlined),
+            selectedIcon: Icon(Icons.fact_check_rounded, color: kSageOlive),
             label: 'Bookings',
           ),
           NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month, color: ShobeClawsApp.darkOlive),
+            icon: Icon(Icons.edit_calendar_outlined),
+            selectedIcon: Icon(Icons.edit_calendar_rounded, color: kSageOlive),
             label: 'Calendar Slots',
           ),
           NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            selectedIcon:
-                Icon(Icons.account_balance_wallet, color: ShobeClawsApp.darkOlive),
+            icon: Icon(Icons.insights_outlined),
+            selectedIcon: Icon(Icons.insights_rounded, color: kSageOlive),
             label: 'Monthly Profit',
           ),
         ],
@@ -2807,263 +3530,255 @@ class _NailTechMainShellState extends State<NailTechMainShell> {
   }
 }
 
-// ============================================================================
-// NAIL TECH SCREEN 1: BOOKINGS APPROVAL & MONTHLY CLIENT SUMMARY
-// ============================================================================
-
-class NailTechBookingsScreen extends StatelessWidget {
-  final StudioDataStore store;
-  final NailTechAccount tech;
-
-  const NailTechBookingsScreen({
-    super.key,
-    required this.store,
-    required this.tech,
-  });
+class NailTechBookingsTab extends StatelessWidget {
+  const NailTechBookingsTab({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final pendingCount = store.appointments
-        .where((a) => a.status == 'Pending Tech Approval')
-        .length;
+    final store = StudioScope.of(context);
+    final currentMonthKey = formatMonthKey(DateTime.now());
+    final monthlyClients = store.clientCountForMonth(currentMonthKey);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Shobe.claws Studio'),
+        title: const Text('Studio Bookings Queue'),
         actions: [
           IconButton(
             tooltip: 'Log Out',
-            icon: const Icon(Icons.logout, color: Colors.red),
+            icon: const Icon(Icons.logout_rounded),
             onPressed: () {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => AuthScreen(store: store)),
+              store.signOut();
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const AuthScreen()),
+                (_) => false,
               );
             },
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Welcome, ${tech.name}',
-                style: ShobeClawsApp.brandTitleStyle(size: 22)),
-            Text(tech.specialty,
-                style: const TextStyle(fontSize: 12, color: Colors.black54)),
-            const SizedBox(height: 14),
-
-            Row(
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: kSoftYellow,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
               children: [
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: ShobeClawsApp.sageGreen,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Nov 2026 Total Clients',
-                            style: TextStyle(color: Colors.white70, fontSize: 12)),
-                        Text('${store.totalClientsForMonth('Nov 2026')} Clients',
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 19,
-                                fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                  ),
-                ),
+                const Icon(Icons.people_alt_rounded, color: kSageOlive, size: 28),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: ShobeClawsApp.softYellowCard,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Pending Approval',
-                            style: TextStyle(color: Colors.black54, fontSize: 12)),
-                        Text('$pendingCount Request(s)',
-                            style: const TextStyle(
-                                color: ShobeClawsApp.darkOlive,
-                                fontSize: 19,
-                                fontWeight: FontWeight.bold)),
-                      ],
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$currentMonthKey Client Count',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      Text(
+                        '$monthlyClients total clients served/booked this month',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 18),
-
-            Text('Client Appointments Queue',
-                style: ShobeClawsApp.sectionSerifStyle(size: 17)),
-            const SizedBox(height: 10),
-
-            Expanded(
-              child: ListView.separated(
-                itemCount: store.appointments.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
-                itemBuilder: (context, idx) {
-                  final apt = store.appointments[idx];
-                  final isPending = apt.status == 'Pending Tech Approval';
-
-                  return Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: ShobeClawsApp.sageGreen.withOpacity(0.4)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(apt.clientName,
-                                style: const TextStyle(
-                                    fontFamily: 'Georgia',
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16)),
-                            Text(apt.status,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: isPending ? Colors.orange.shade800 : Colors.green,
-                                )),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text('💅 ${apt.serviceName} (${apt.nailShape} • ${apt.nailLength})'),
-                        Text('📅 ${apt.date}  •  ⏰ ${apt.time}'),
-                        Text('💰 Total: ₱${apt.totalPrice.toInt()} (₱200 Downpayment Paid)'),
-                        if (apt.notes.isNotEmpty)
-                          Text('📝 Note: ${apt.notes}',
-                              style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                        if (isPending) ...[
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: ElevatedButton(
-                                  onPressed: () {
-                                    store.updateAppointmentStatus(apt.id, 'Confirmed');
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                            'Confirmed ${apt.clientName}\'s appointment!'),
-                                      ),
-                                    );
-                                  },
-                                  child: const Text('Confirm'),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size(0, 50),
-                                    foregroundColor: Colors.red,
-                                    side: const BorderSide(color: Colors.red),
-                                    shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(14)),
-                                  ),
-                                  onPressed: () =>
-                                      store.updateAppointmentStatus(apt.id, 'Declined'),
-                                  child: const Text('Decline'),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  );
-                },
+          ),
+          const SizedBox(height: 16),
+          ...store.appointments.map((apt) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: kSageOlive.withValues(alpha: 0.2)),
               ),
-            ),
-          ],
-        ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      _StatusBadge(status: apt.status),
+                      const Spacer(),
+                      Text(
+                        formatPeso(apt.totalPrice),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: kSageOlive,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${apt.clientName} • ${apt.service.name}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${formatShortDate(apt.date)} at ${apt.timeSlot} • ${apt.nailShape}',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                  if (apt.notes.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Note: ${apt.notes}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontStyle: FontStyle.italic,
+                        color: kCharcoal.withValues(alpha: 0.75),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  if (apt.status == AppointmentStatus.pendingApproval)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => store.updateAppointmentStatus(
+                              apt.id,
+                              AppointmentStatus.cancelled,
+                              techNote: 'Declined by Nail Tech.',
+                            ),
+                            child: const Text('Decline'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () => store.updateAppointmentStatus(
+                              apt.id,
+                              AppointmentStatus.confirmed,
+                              techNote:
+                                  'Confirmed by Nail Tech. ₱200 downpayment verified.',
+                            ),
+                            child: const Text('Confirm'),
+                          ),
+                        ),
+                      ],
+                    )
+                  else if (apt.status == AppointmentStatus.confirmed)
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () => store.updateAppointmentStatus(
+                          apt.id,
+                          AppointmentStatus.completed,
+                          techNote: 'Session completed!',
+                        ),
+                        icon: const Icon(Icons.task_alt_rounded, size: 18),
+                        label: const Text('Mark Session Completed'),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          }),
+        ],
       ),
     );
   }
 }
 
-// ============================================================================
-// NAIL TECH SCREEN 2: INTERACTIVE CALENDAR AVAILABILITY MANAGER
-// ============================================================================
-
-class NailTechCalendarScreen extends StatefulWidget {
-  final StudioDataStore store;
-  const NailTechCalendarScreen({super.key, required this.store});
+class NailTechCalendarTab extends StatefulWidget {
+  const NailTechCalendarTab({super.key});
 
   @override
-  State<NailTechCalendarScreen> createState() => _NailTechCalendarScreenState();
+  State<NailTechCalendarTab> createState() => _NailTechCalendarTabState();
 }
 
-class _NailTechCalendarScreenState extends State<NailTechCalendarScreen> {
-  DateTime _selectedDate = DateTime(2026, 11, 28);
+class _NailTechCalendarTabState extends State<NailTechCalendarTab> {
+  DateTime _selectedDay = DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+    DateTime.now().day,
+  );
 
-  String get _isoDate =>
-      '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
+  final List<String> _standardSlots = const [
+    '10:00 AM',
+    '12:30 PM',
+    '01:30 PM',
+    '03:00 PM',
+    '04:30 PM',
+    '05:30 PM',
+  ];
 
   @override
   Widget build(BuildContext context) {
-    const allSlots = ['10:00 AM', '1:00 PM', '2:00 PM', '4:00 PM', '5:00 PM'];
-    final openSlots = widget.store.techCalendarSlots[_isoDate] ?? [];
+    final store = StudioScope.of(context);
+    final configured = store.getAllConfiguredSlotsForDate(_selectedDay);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Set Available Dates & Slots')),
+      appBar: AppBar(title: const Text('Manage Open Calendar')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Pick a date on the calendar and toggle which time slots are open. Clients will only see dates with open slots.',
-              style: TextStyle(fontSize: 13, color: Colors.black54),
-            ),
-            const SizedBox(height: 12),
-
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: ShobeClawsApp.sageGreen.withOpacity(0.4)),
+                border: Border.all(color: kSageOlive.withValues(alpha: 0.2)),
               ),
               child: CalendarDatePicker(
-                initialDate: _selectedDate,
-                firstDate: DateTime(2026, 11, 1),
-                lastDate: DateTime(2027, 6, 30),
-                onDateChanged: (newDate) => setState(() => _selectedDate = newDate),
+                initialDate: _selectedDay,
+                firstDate: today,
+                lastDate: today.add(const Duration(days: 90)),
+                onDateChanged: (d) => setState(() => _selectedDay = d),
               ),
             ),
-            const SizedBox(height: 18),
-
-            Text('Open Time Slots for $_isoDate:',
-                style: ShobeClawsApp.sectionSerifStyle(size: 16)),
-            const SizedBox(height: 10),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Slots for ${formatShortDate(_selectedDay)}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => store.openFullDayForTech(_selectedDay),
+                  child: const Text('Open Day'),
+                ),
+                TextButton(
+                  onPressed: () => store.closeFullDayForTech(_selectedDay),
+                  child: const Text('Close Day'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 10,
-              runSpacing: 8,
-              children: allSlots.map((slot) {
-                final isOpen = openSlots.contains(slot);
+              runSpacing: 10,
+              children: _standardSlots.map((slot) {
+                final isOpen = configured.contains(slot);
                 return FilterChip(
                   label: Text(slot),
                   selected: isOpen,
-                  selectedColor: ShobeClawsApp.sageGreen,
+                  selectedColor: kSageOlive,
+                  checkmarkColor: Colors.white,
                   labelStyle: TextStyle(
-                      color: isOpen ? Colors.white : ShobeClawsApp.darkOlive,
-                      fontWeight: FontWeight.w600),
-                  onSelected: (_) => widget.store.toggleCalendarSlot(_isoDate, slot),
+                    color: isOpen ? Colors.white : kCharcoal,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  onSelected: (_) => store.toggleTechSlot(_selectedDay, slot),
                 );
               }).toList(),
             ),
@@ -3074,118 +3789,40 @@ class _NailTechCalendarScreenState extends State<NailTechCalendarScreen> {
   }
 }
 
-// ============================================================================
-// NAIL TECH SCREEN 3: MANUAL ADD MONTH + EDITABLE WEEKLY PROFIT & CLIENTS
-// ============================================================================
-
-class NailTechSalesExpensesScreen extends StatefulWidget {
-  final StudioDataStore store;
-  const NailTechSalesExpensesScreen({super.key, required this.store});
+class NailTechSalesExpensesTab extends StatefulWidget {
+  const NailTechSalesExpensesTab({super.key});
 
   @override
-  State<NailTechSalesExpensesScreen> createState() =>
-      _NailTechSalesExpensesScreenState();
+  State<NailTechSalesExpensesTab> createState() =>
+      _NailTechSalesExpensesTabState();
 }
 
-class _NailTechSalesExpensesScreenState extends State<NailTechSalesExpensesScreen> {
-  String _selectedMonth = 'Nov 2026';
+class _NailTechSalesExpensesTabState extends State<NailTechSalesExpensesTab> {
+  String _selectedMonth = formatMonthKey(DateTime.now());
 
-  // Dialog 1: Manually Add a Custom Month (Not Auto-Generated!)
-  void _showAddMonthDialog() {
+  void _showAddMonthDialog(BuildContext context, StudioDataStore store) {
     final monthCtrl = TextEditingController();
-    final weeklyCtrl = TextEditingController();
-    String? errorText;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Add New Month'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Type the month you want to track (e.g., Jan 2027, Feb 2027):',
-                style: TextStyle(fontSize: 12, color: Colors.black54),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: monthCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Month Name',
-                  hintText: 'e.g., Jan 2027',
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: weeklyCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Initial Weekly Profit (₱)',
-                  hintText: 'e.g., 2000',
-                ),
-              ),
-              if (errorText != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(errorText!,
-                      style: const TextStyle(color: Colors.red, fontSize: 12)),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final weekly = double.tryParse(weeklyCtrl.text.trim()) ?? 0;
-                final err = widget.store.addCustomMonth(monthCtrl.text, weekly);
-                if (err != null) {
-                  setDialogState(() => errorText = err);
-                  return;
-                }
-                setState(() => _selectedMonth = monthCtrl.text.trim());
-                Navigator.pop(ctx);
-              },
-              child: const Text('Add Month'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // Dialog 2: Edit Weekly Profit & Walk-in Clients for Selected Month
-  void _showEditWeeklyProfitDialog(MonthlyFinanceRecord record) {
-    final weeklyCtrl =
-        TextEditingController(text: record.weeklyProfit.toStringAsFixed(0));
-    final walkInCtrl =
-        TextEditingController(text: record.manualClientAdjustment.toString());
+    final weeklyCtrl = TextEditingController(text: '0');
 
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Edit ${record.monthName} Figures'),
+        title: const Text('Add Tracked Month'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
-              controller: weeklyCtrl,
-              keyboardType: TextInputType.number,
+              controller: monthCtrl,
               decoration: const InputDecoration(
-                labelText: 'Weekly Profit (₱)',
-                prefixIcon: Icon(Icons.payments_outlined),
+                labelText: 'Month Label (e.g. Jan 2027)',
               ),
             ),
             const SizedBox(height: 12),
             TextField(
-              controller: walkInCtrl,
+              controller: weeklyCtrl,
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
-                labelText: 'Additional Walk-in / DM Clients',
-                prefixIcon: Icon(Icons.people_outline),
+                labelText: 'Initial Weekly Profit (₱)',
               ),
             ),
           ],
@@ -3197,14 +3834,68 @@ class _NailTechSalesExpensesScreenState extends State<NailTechSalesExpensesScree
           ),
           ElevatedButton(
             onPressed: () {
-              final newWeekly =
-                  double.tryParse(weeklyCtrl.text.trim()) ?? record.weeklyProfit;
-              final walkIns = int.tryParse(walkInCtrl.text.trim()) ??
-                  record.manualClientAdjustment;
-              widget.store.updateMonthWeeklyProfitAndClients(
-                monthName: record.monthName,
-                newWeeklyProfit: newWeekly,
-                walkInClients: walkIns,
+              final label = monthCtrl.text.trim();
+              if (label.isNotEmpty) {
+                store.addCustomMonth(
+                  label,
+                  initialWeeklyProfit: int.tryParse(weeklyCtrl.text) ?? 0,
+                );
+                setState(() => _selectedMonth = label);
+              }
+              Navigator.pop(ctx);
+            },
+            child: const Text('Add Month'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showEditMonthlyStatsDialog(
+    BuildContext context,
+    StudioDataStore store,
+  ) {
+    final current = store.getSummaryForMonth(_selectedMonth);
+    final weeklyCtrl =
+        TextEditingController(text: current.weeklyProfit.toString());
+    final extraClientsCtrl =
+        TextEditingController(text: current.extraClients.toString());
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Edit $_selectedMonth Stats'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: weeklyCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Weekly Profit (₱)',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: extraClientsCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Additional Walk-In Clients',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              store.updateMonthlySummary(
+                _selectedMonth,
+                weeklyProfit: int.tryParse(weeklyCtrl.text) ?? 0,
+                extraClients: int.tryParse(extraClientsCtrl.text) ?? 0,
               );
               Navigator.pop(ctx);
             },
@@ -3215,54 +3906,32 @@ class _NailTechSalesExpensesScreenState extends State<NailTechSalesExpensesScree
     );
   }
 
-  // Dialog 3: Add Free-Text Studio Expense
-  void _showAddCustomExpenseDialog() {
-    final itemCtrl = TextEditingController();
+  void _showLogExpenseDialog(BuildContext context, StudioDataStore store) {
+    final titleCtrl = TextEditingController();
     final amountCtrl = TextEditingController();
-    String targetMonth = _selectedMonth;
 
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Add Studio Expense'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Type any item or bill paid (e.g., Sabon, Electricity, Gel Polish):',
-                style: TextStyle(fontSize: 12, color: Colors.black54),
+        title: Text('Log Expense ($_selectedMonth)'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: titleCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Expense Item (e.g. Sabon, Gel Polish, Kuryente)',
               ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: itemCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Expense / Product Bought',
-                  hintText: 'e.g., Sabon / Hand Wash or Electricity Bill',
-                ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: amountCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Amount (₱)',
               ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: amountCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Amount Spent (₱)',
-                  hintText: 'e.g., 100',
-                ),
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                value: targetMonth,
-                decoration: const InputDecoration(labelText: 'Month'),
-                items: widget.store.userCreatedMonths
-                    .map((m) => DropdownMenuItem(value: m, child: Text(m)))
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) targetMonth = v;
-                },
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -3271,15 +3940,15 @@ class _NailTechSalesExpensesScreenState extends State<NailTechSalesExpensesScree
           ),
           ElevatedButton(
             onPressed: () {
-              final amount = double.tryParse(amountCtrl.text.trim()) ?? 0;
-              if (itemCtrl.text.trim().isNotEmpty && amount > 0) {
-                widget.store.addFreeTextExpense(
-                  description: itemCtrl.text,
-                  amount: amount,
-                  monthKey: targetMonth,
+              final amt = int.tryParse(amountCtrl.text) ?? 0;
+              if (titleCtrl.text.trim().isNotEmpty && amt > 0) {
+                store.addExpense(
+                  title: titleCtrl.text,
+                  amount: amt,
+                  monthKey: _selectedMonth,
                 );
-                Navigator.pop(ctx);
               }
+              Navigator.pop(ctx);
             },
             child: const Text('Save Expense'),
           ),
@@ -3290,158 +3959,134 @@ class _NailTechSalesExpensesScreenState extends State<NailTechSalesExpensesScree
 
   @override
   Widget build(BuildContext context) {
-    final months = widget.store.userCreatedMonths;
+    final store = StudioScope.of(context);
+    final months = store.trackedMonths;
     if (!months.contains(_selectedMonth) && months.isNotEmpty) {
       _selectedMonth = months.first;
     }
 
-    final currentRecord = widget.store.getMonthRecord(_selectedMonth);
-    final totalClients = widget.store.totalClientsForMonth(_selectedMonth);
-    final grossSales = widget.store.salesForMonth(_selectedMonth);
-    final totalExp = widget.store.expensesForMonth(_selectedMonth);
-    final netProfit = widget.store.netProfitForMonth(_selectedMonth);
-
-    final filteredExpenses = widget.store.expenses
-        .where((e) => e.monthKey.toLowerCase() == _selectedMonth.toLowerCase())
-        .toList();
+    final gross = store.grossRevenueForMonth(_selectedMonth);
+    final expensesTotal = store.totalExpensesForMonth(_selectedMonth);
+    final netProfit = store.netProfitForMonth(_selectedMonth);
+    final weeklyProfit = store.weeklyProfitForMonth(_selectedMonth);
+    final clientCount = store.clientCountForMonth(_selectedMonth);
+    final monthExpenses = store.expensesForMonth(_selectedMonth);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Sales, Weekly Profit & Expenses'),
-        actions: [
-          IconButton(
-            tooltip: 'Add Expense',
-            icon: const Icon(Icons.add_circle_outline),
-            onPressed: _showAddCustomExpenseDialog,
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Sales, Weekly Profit & Expenses')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // User-Managed Month Selector + "+ Add Month" Button
-            Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 38,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: months.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 8),
-                      itemBuilder: (_, idx) {
-                        final m = months[idx];
-                        final selected = m == _selectedMonth;
-                        return ChoiceChip(
-                          label: Text(m),
-                          selected: selected,
-                          selectedColor: ShobeClawsApp.sageGreen,
-                          labelStyle: TextStyle(
-                            color: selected ? Colors.white : ShobeClawsApp.darkOlive,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          onSelected: (_) => setState(() => _selectedMonth = m),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ActionChip(
-                  avatar: const Icon(Icons.add, size: 16, color: Colors.white),
-                  label: const Text('Add Month',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12)),
-                  backgroundColor: ShobeClawsApp.darkOlive,
-                  onPressed: _showAddMonthDialog,
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // Monthly Financial Profit & Editable Weekly Profit Card
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: ShobeClawsApp.softYellowCard,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: ShobeClawsApp.sageGreen.withOpacity(0.5)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('📊 $_selectedMonth Summary',
-                          style: ShobeClawsApp.sectionSerifStyle(size: 17)),
-                      IconButton(
-                        tooltip: 'Edit Weekly Profit & Clients',
-                        icon: const Icon(Icons.edit_note,
-                            color: ShobeClawsApp.darkOlive),
-                        onPressed: () => _showEditWeeklyProfitDialog(currentRecord),
-                      ),
-                    ],
-                  ),
-                  const Divider(height: 14),
-                  _financeRow(
-                    'Total Clients Served ($_selectedMonth)',
-                    '$totalClients client(s)',
-                    ShobeClawsApp.darkOlive,
-                  ),
-                  const SizedBox(height: 6),
-                  // Editable Weekly Profit Row
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Weekly Profit (Editable)',
-                          style: TextStyle(fontSize: 13)),
-                      GestureDetector(
-                        onTap: () => _showEditWeeklyProfitDialog(currentRecord),
-                        child: Row(
-                          children: [
-                            Text(
-                              '₱${currentRecord.weeklyProfit.toStringAsFixed(0)} / wk',
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: ShobeClawsApp.darkOlive,
-                                decoration: TextDecoration.underline,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(Icons.edit,
-                                size: 14, color: ShobeClawsApp.darkOlive),
-                          ],
+                  ...months.map((m) {
+                    final selected = m == _selectedMonth;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(m),
+                        selected: selected,
+                        selectedColor: kSageOlive,
+                        labelStyle: TextStyle(
+                          color: selected ? Colors.white : kCharcoal,
+                          fontWeight: FontWeight.w600,
                         ),
+                        onSelected: (_) => setState(() => _selectedMonth = m),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  _financeRow('App Booking Sales',
-                      '+ ₱${grossSales.toStringAsFixed(0)}', Colors.green.shade800),
-                  const SizedBox(height: 6),
-                  _financeRow('Total Studio Expenses',
-                      '- ₱${totalExp.toStringAsFixed(0)}', Colors.red.shade800),
-                  const Divider(height: 18),
-                  _financeRow(
-                    'Monthly Net Profit',
-                    '₱${netProfit.toStringAsFixed(0)}',
-                    netProfit >= 0 ? Colors.green.shade900 : Colors.red,
-                    isBold: true,
+                    );
+                  }),
+                  ActionChip(
+                    avatar: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('+ Add Month'),
+                    backgroundColor: kSoftYellow,
+                    onPressed: () => _showAddMonthDialog(context, store),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 16),
-
-            // All Months Overview (Clients per Month + Profit)
-            Text('Clients & Profit Across Months',
-                style: ShobeClawsApp.sectionSerifStyle(size: 16)),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: kSageOlive.withValues(alpha: 0.25)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        '$_selectedMonth Overview',
+                        style: kDisplaySerif(size: 19),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        tooltip: 'Edit Weekly Profit & Clients',
+                        icon: const Icon(Icons.edit_outlined, color: kSageOlive),
+                        onPressed: () =>
+                            _showEditMonthlyStatsDialog(context, store),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _MetricTile(
+                          label: 'Monthly Net Profit',
+                          value: formatPeso(netProfit),
+                          accent: kSageOlive,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _MetricTile(
+                          label: 'Weekly Profit',
+                          value: formatPeso(weeklyProfit),
+                          accent: kCharcoal,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _MetricTile(
+                          label: 'Total Clients',
+                          value: '$clientCount clients',
+                          accent: kCharcoal,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _MetricTile(
+                          label: 'Expenses Logged',
+                          value: formatPeso(expensesTotal),
+                          accent: const Color(0xFFB3261E),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Gross Sales (incl. cancellation fees): ${formatPeso(gross)}',
+                    style: const TextStyle(fontSize: 12, color: Colors.black54),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'Clients & Profit Across Months',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
             const SizedBox(height: 8),
             SizedBox(
               height: 92,
@@ -3451,109 +4096,120 @@ class _NailTechSalesExpensesScreenState extends State<NailTechSalesExpensesScree
                 separatorBuilder: (_, __) => const SizedBox(width: 10),
                 itemBuilder: (_, idx) {
                   final m = months[idx];
-                  final p = widget.store.netProfitForMonth(m);
-                  final c = widget.store.totalClientsForMonth(m);
-                  final w = widget.store.getMonthRecord(m).weeklyProfit;
-
-                  return GestureDetector(
-                    onTap: () => setState(() => _selectedMonth = m),
-                    child: Container(
-                      width: 150,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: m == _selectedMonth
-                            ? ShobeClawsApp.sageGreen.withOpacity(0.15)
-                            : Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                            color: ShobeClawsApp.sageGreen.withOpacity(0.45)),
+                  return Container(
+                    width: 145,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: m == _selectedMonth ? kSoftYellow : Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: kSageOlive.withValues(alpha: 0.2),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(m,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 13)),
-                          Text('Clients: $c  •  Wk: ₱${w.toInt()}',
-                              style: const TextStyle(
-                                  fontSize: 11, color: Colors.black54)),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Net: ₱${p.toStringAsFixed(0)}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                              color: p >= 0 ? Colors.green.shade800 : Colors.red,
-                            ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          m,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${store.clientCountForMonth(m)} clients',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        Text(
+                          formatPeso(store.netProfitForMonth(m)),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: kSageOlive,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
                     ),
                   );
                 },
               ),
             ),
-            const SizedBox(height: 18),
-
-            // Free-Text Expense List
+            const SizedBox(height: 20),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Recorded Expenses ($_selectedMonth)',
-                    style: ShobeClawsApp.sectionSerifStyle(size: 16)),
-                TextButton.icon(
-                  onPressed: _showAddCustomExpenseDialog,
-                  icon: const Icon(Icons.add, size: 18),
+                const Text(
+                  'Studio Expenses',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                ),
+                const Spacer(),
+                ElevatedButton.icon(
+                  onPressed: () => _showLogExpenseDialog(context, store),
+                  icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Log Expense'),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-
-            if (filteredExpenses.isEmpty)
+            const SizedBox(height: 10),
+            if (monthExpenses.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 16),
-                child: Text('No expenses logged for this month yet.',
-                    style: TextStyle(color: Colors.grey)),
+                child: Text('No expenses logged for this month yet.'),
               )
             else
-              ...filteredExpenses.map((exp) {
+              ...monthExpenses.map((exp) {
                 return Container(
                   margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: ShobeClawsApp.sageGreen.withOpacity(0.35)),
+                    border:
+                        Border.all(color: kSageOlive.withValues(alpha: 0.16)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.receipt_long,
-                          color: ShobeClawsApp.darkOlive, size: 22),
-                      const SizedBox(width: 12),
+                      const Icon(
+                        Icons.receipt_long_outlined,
+                        color: kSageOlive,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(exp.itemDescription,
-                                style: const TextStyle(fontWeight: FontWeight.bold)),
-                            Text('${exp.monthKey} • Logged on ${exp.dateLogged}',
-                                style: const TextStyle(
-                                    fontSize: 11, color: Colors.black54)),
+                            Text(
+                              exp.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            Text(
+                              formatShortDate(exp.date),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: Colors.black54,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                       Text(
-                        '- ₱${exp.amount.toStringAsFixed(0)}',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.red.shade800),
+                        '-${formatPeso(exp.amount)}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFB3261E),
+                        ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.delete_outline,
-                            size: 18, color: Colors.grey),
-                        onPressed: () => widget.store.deleteExpense(exp.id),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                        onPressed: () => store.deleteExpense(exp.id),
                       ),
                     ],
                   ),
@@ -3564,22 +4220,46 @@ class _NailTechSalesExpensesScreenState extends State<NailTechSalesExpensesScree
       ),
     );
   }
+}
 
-  Widget _financeRow(String label, String value, Color valueColor,
-      {bool isBold = false}) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label,
+class _MetricTile extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color accent;
+
+  const _MetricTile({
+    required this.label,
+    required this.value,
+    required this.accent,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: kCreamBg,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11.5, color: Colors.black54),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
             style: TextStyle(
-                fontSize: isBold ? 15 : 13,
-                fontWeight: isBold ? FontWeight.bold : FontWeight.normal)),
-        Text(value,
-            style: TextStyle(
-                fontSize: isBold ? 16 : 14,
-                fontWeight: FontWeight.bold,
-                color: valueColor)),
-      ],
+              fontWeight: FontWeight.w800,
+              fontSize: 15.5,
+              color: accent,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
+
